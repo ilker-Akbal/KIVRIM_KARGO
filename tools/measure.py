@@ -86,16 +86,16 @@ if __name__ == "__main__":
     cli.add_argument("--serial", required=True)
     cli.add_argument("--prefix", default="run", type=str)
     cli.add_argument("--recover", help="Collect a completed run after an ADB disconnect before any new launch")
-    cli.add_argument("--version", default="0.6.0")
+    cli.add_argument("--version", default="0.7.0")
     cli.add_argument("--sizes", nargs="+", default=["720x1280","1080x1920","1080x2400"])
     cli.add_argument("--runs", type=int, default=3)
-    cli.add_argument("--out", type=Path, default=Path("build/scratch/phase6"))
+    cli.add_argument("--out", type=Path, default=Path("build/scratch/phase7"))
     cli.add_argument("--apk", type=Path, default=None)
     options = cli.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", options.prefix) or options.runs < 1:
         cli.error("Choose a simple filename prefix and a positive run count.")
     options.out.mkdir(exist_ok=True, parents=True)
-    options.apk = options.apk or Path("build/scratch/phase6") / f"benchmark-{options.version}.apk"
+    options.apk = options.apk or Path("build/scratch/phase7") / f"benchmark-{options.version}.apk"
     digest = hashlib.sha256(options.apk.read_bytes()).hexdigest()
     print("APK SHA-256", digest)
     print(shell("wm", "size"), shell("wm", "density"))

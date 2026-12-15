@@ -1,5 +1,6 @@
 """Validate KIVRIM KARGO Android packages offline after fetching pinned bundletool."""
 import argparse
+from collections import Counter
 import hashlib
 import json
 import os
@@ -10,13 +11,14 @@ import subprocess
 import urllib.request
 from xml.etree import ElementTree
 from zipfile import ZipFile, ZIP_STORED
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRATCH = ROOT / "build/scratch/phase6/android"
+SCRATCH = ROOT / "build/scratch/phase7/android"
 OUT = ROOT / "build/android"
 PACKAGE = "com.kivrimkargo.game"
-VERSION = "0.6.0"
-CODE = 6
+VERSION = "0.7.0"
+CODE = 7
 AGP = "8.10.1"
 ABIS = {"arm64-v8a": (2, 183), "x86_64": (2, 62), "armeabi-v7a": (1, 40)}
 BUNDLETOOL = "1.18.3"
@@ -27,6 +29,8 @@ SDK = Path(os.getenv("ANDROID_HOME") or os.getenv("ANDROID_SDK_ROOT") or
            Path(os.getenv("LOCALAPPDATA", "")) / "Android/Sdk")
 BT = SDK / "build-tools/36.1.0"
 SECRET_PREFIX = "GODOT_ANDROID_KEYSTORE_"
+PIN_ENV = "KIVRIM_UPLOAD_CERT_SHA256"
+PASS_ENV = "KIVRIM_LOCAL_SIGNING_PASS"
 
 
 def check(condition, message):
@@ -34,12 +38,37 @@ def check(condition, message):
         raise RuntimeError(message)
 
 
+def upload_pin():
+    """The expected public fingerprint must come from a separate trusted source."""
+    pin = os.environ.get(PIN_ENV, "").strip().replace(":", "").lower()
+    check(re.fullmatch("[0-9a-f]{64}", pin), "RELEASE SIGNING BLOCKED: missing trusted upload fingerprint")
+    return pin
+
+
+def certificate_digest(text, test_only):
+    """Read the leaf of the single signer, never echo keytool's certificate dump."""
+    first = re.search(r"SHA256:\s*([A-Fa-f0-9:]{95})\s", text + "\n")
+    check(first and not re.search(r"(?im)^\s*Signer #2:", text), "invalid signer inventory")
+    check("android debug" not in text.lower() and ("test only" in text.lower()) == test_only,
+          "incorrect signing certificate class")
+    fingerprint = first[1].replace(":", "").lower()
+    check(re.fullmatch("[0-9a-f]{64}", fingerprint), "invalid certificate digest")
+    if not test_only:
+        check(fingerprint == upload_pin(), "RELEASE SIGNING BLOCKED: certificate mismatch")
+    return fingerprint
+
+
 def run(program, *args, extra_env=None, include_stderr=False):
     """Keep release credentials away from Godot, Gradle, logs and diagnostics."""
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(SECRET_PREFIX)}
+    excluded = {PIN_ENV, PASS_ENV, "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"}
+    env = {k: v for k, v in os.environ.items()
+           if not k.upper().startswith(SECRET_PREFIX) and k.upper() not in excluded}
     env.update(extra_env or {})
-    result = subprocess.run([program, *args], capture_output=True, stdin=subprocess.DEVNULL,
-                            cwd=ROOT, env=env, timeout=1200)
+    try:
+        result = subprocess.run([program, *args], capture_output=True, stdin=subprocess.DEVNULL,
+                                cwd=ROOT, env=env, timeout=1200)
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        raise RuntimeError(f"{Path(program).name}: {type(exc).__name__}") from None
     check(result.returncode == 0, f"{Path(program).name} failed ({result.returncode})")
     # JVM option notices on stderr must not corrupt XML/JSON from bundletool.
     output = result.stdout + result.stderr if include_stderr else result.stdout
@@ -91,6 +120,98 @@ def zip_payload_offset(stream, info):
     return info.header_offset + 30 + name + extra
 
 
+def dex_classes(data):
+    """Read class_def_item -> type_id -> string_id as specified by the DEX format."""
+    check(data[:8] == b"dex\n037\0" and len(data) >= 112, "unexpected DEX header")
+    check(struct.unpack_from("<III", data, 32) == (len(data), 112, 0x12345678), "DEX layout")
+    check(zlib.adler32(data[12:]) == struct.unpack_from("<I", data, 8)[0]
+          and hashlib.sha1(data[32:]).digest() == data[12:32], "DEX integrity")
+
+    def table(header, width):
+        count, offset = struct.unpack_from("<II", data, header)
+        check(count and offset >= 112 and offset + count * width <= len(data), "DEX table bounds")
+
+        def index(i):
+            check(i < count, "DEX index outside table")
+            return struct.unpack_from("<I", data, offset + i * width)[0]
+        return index, count
+
+    string, _ = table(56, 4)
+    type_id, _ = table(64, 4)
+    class_id, count = table(96, 32)
+    for i in range(count):
+        pos = string(type_id(class_id(i)))
+        # The string begins with a ULEB128 UTF-16 length, followed by modified UTF-8.
+        for _ in range(5):
+            check(pos < len(data), "DEX string out of range")
+            pos += 1
+            if not data[pos - 1] & 128:
+                break
+        else:
+            raise RuntimeError("invalid DEX length")
+        end = data.find(b"\0", pos)
+        check(end > pos and data[pos] == 76 and data[end - 1] == 59, "invalid DEX class descriptor")
+        yield data[pos + 1:end - 1]
+
+
+def inspect_dex(z, is_bundle):
+    prefix = "base/dex/" if is_bundle else ""
+    files = {n for n in z.namelist() if n.lower().endswith(".dex")}
+    expected = {prefix + "classes" + (str(i) if i > 1 else "") + ".dex" for i in range(1, len(files) + 1)}
+    check(files and expected == files, "DEX inventory")
+    allowed = (b"android/", b"androidx/", b"kotlin/", b"kotlinx/", b"org/godotengine/",
+               b"org/intellij/", b"org/jetbrains/", b"org/jspecify/", b"com/godot/game/")
+    classes, namespaces, digests = set(), Counter(), {}
+    for filename in sorted(files):
+        data = z.read(filename)
+        digests[filename.removeprefix(prefix)] = hashlib.sha256(data).hexdigest()
+        for name in dex_classes(data):
+            check(name not in classes, "duplicate DEX definition")
+            classes.add(name)
+            group = next((p for p in allowed if name.startswith(p)), None)
+            if not group:
+                check(name == b"com/google/common/util/concurrent/ListenableFuture", "unreviewed SDK in DEX")
+                group = name
+            namespaces[group.decode("ascii").rstrip("/")] += 1
+    check({b"org/godotengine/godot/GodotActivity", b"com/godot/game/GodotApp"} <= classes,
+          "Android entry points missing")
+    return {"sha256": digests, "classes": len(classes), "namespaces": dict(sorted(namespaces.items()))}
+
+
+def inspect_assets(z, is_bundle):
+    prefix = "assetPackInstallTime/assets/" if is_bundle else "assets/"
+    files = {f.filename[len(prefix):] for f in z.infolist() if f.filename.startswith(prefix) and f.file_size}
+    # bundletool relocates these two Android startup profiles from BUNDLE-METADATA.
+    if not is_bundle:
+        files -= {"dexopt/baseline.prof", "dexopt/baseline.profm"}
+    required = {"project.binary", "assets.sparsepck", ".godot/uid_cache.bin"}
+    check(required <= files, "Godot resources missing")
+    for asset in ("assets/OFL-Nunito.txt", "assets/LICENSE-Godot.txt", "assets/postal_sounds.res",
+                  "assets/parcel.svg"):
+        check(asset in files and z.read(prefix + asset) == (ROOT / asset).read_bytes(), "asset content drift")
+    scripts = {f.relative_to(ROOT).as_posix() for f in (ROOT / "scripts").rglob("*.gd")}
+    scenes = {f.relative_to(ROOT).as_posix() for f in (ROOT / "scenes").rglob("*.tscn")}
+    imports = {f.relative_to(ROOT).as_posix() for f in (ROOT / "assets").glob("*.import")}
+    remaps = {s + ".remap" for s in scripts | scenes} | imports
+    check(remaps == {f for f in files if f.endswith((".remap", ".import"))}, "Godot remap inventory")
+    check({f + "c" for f in scripts} == {f for f in files if f.endswith(".gdc")}, "GDScript inventory")
+    for remap in remaps:
+        ref = re.search(r'(?m)^path="res://([^"]+)"', z.read(prefix + remap).decode("utf8"))
+        check(ref and ref[1] in files, "missing Godot resource target")
+        if remap in imports:
+            check((ROOT / remap.removesuffix(".import")).is_file(), "missing import source")
+        if remap.endswith(".gd.remap"):
+            check(ref[1] == remap.removesuffix(".remap") + "c", "unexpected GDScript target")
+        elif remap.endswith(".tscn.remap"):
+            check(ref[1].endswith("-" + Path(remap).name.removesuffix(".tscn.remap") + ".scn"),
+                  "unexpected scene target")
+    inventory = hashlib.sha256()
+    for name in sorted(files):
+        inventory.update(name.encode("utf8") + b"\0" + hashlib.sha256(z.read(prefix + name)).digest())
+    return {"files": len(files), "scripts": len(scripts), "scenes": len(scenes),
+            "imports": len(imports), "sha256": inventory.hexdigest()}
+
+
 def inspect_zip(path, debug=False):
     is_bundle = path.suffix == ".aab"
     native = {}
@@ -100,8 +221,8 @@ def inspect_zip(path, debug=False):
         check(z.testzip() is None and len(z.namelist()) == len(set(z.namelist())), "ZIP integrity")
         for item in z.infolist():
             name = item.filename
-            check(not re.search(r"(?i)(^|/assets/|^assets/)(tests?|tools|docs|build)/|kivrim_(empty|benchmark|gallery|store)|"
-                                r"\.(jks|keystore|p12|pfx|pem|mobileprovision)$|export_credentials\.cfg", name),
+            check(not re.search(r"(?i)(^|/assets/|^assets/)(tests?|tools|docs|build|public|\.github)/|kivrim_(empty|benchmark|gallery|store)|"
+                                r"\.(jks|keystore|p12|pfx|pem|p8|key|mobileprovision)$|export_credentials\.cfg|profile\.json", name),
                   "test or private files in package")
             if name.endswith("/app-metadata.properties"):
                 version = re.search(r"(?m)^androidGradlePluginVersion=(\S+)", z.read(item).decode("utf8"))
@@ -111,28 +232,35 @@ def inspect_zip(path, debug=False):
                 prefix, abi, lib = name.rsplit("/", 2)
                 check(abi in ABIS and prefix == ("base/lib" if is_bundle else "lib"),
                       "unexpected ABI path")
-                segments = elf_alignments(z.read(item), abi)
+                data = z.read(item)
+                segments = elf_alignments(data, abi)
                 offset = None
                 check(is_bundle or debug or item.compress_type == ZIP_STORED, "compressed native release APK library")
                 if not is_bundle and item.compress_type == ZIP_STORED:
                     offset = zip_payload_offset(stream, item)
                     check(offset % 16384 == 0, f"{abi} native APK ZIP alignment")
                 native[abi + "/" + lib] = {"load": segments, "zip_offset": offset,
+                                           "sha256": hashlib.sha256(data).hexdigest(),
                                            "compressed": item.compress_type != ZIP_STORED}
             if re.search(r"(^|/)assets/data/levels/[^/]+\.json$", name):
                 level = name.rsplit("/", 1)[-1]
                 check(z.read(item) == (ROOT / "data/levels" / level).read_bytes(), f"level {level} drift")
                 levels.add(level)
         check(levels == {f"{n:02d}.json" for n in range(1, 163)}, "expected 162 original level files")
-        required = ["project.binary", "scenes/main.tscn.remap", "scripts/core/rules.gdc",
-                    "assets/OFL-Nunito.txt", "assets/LICENSE-Godot.txt"]
-        check(all(any(n.endswith("assets/" + file) for n in z.namelist()) for file in required),
-              "game asset or license missing")
+        assets = inspect_assets(z, is_bundle)
+        dex = inspect_dex(z, is_bundle)
+        profiles = {}
+        if not debug:
+            directory = "BUNDLE-METADATA/com.android.tools.build.profiles/" if is_bundle else "assets/dexopt/"
+            for name in ("baseline.prof", "baseline.profm"):
+                check(directory + name in z.namelist(), "missing Android startup profile")
+                profiles[name] = hashlib.sha256(z.read(directory + name)).hexdigest()
     expected = {f"{abi}/{lib}" for abi in ABIS for lib in ("libc++_shared.so", "libgodot_android.so")}
     check(set(native) == expected, "native library inventory")
     check(debug or plugins == {AGP}, "unexpected Android Gradle Plugin in release package")
     return {"bytes": path.stat().st_size, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-            "levels": len(levels), "libraries": native, "debug": debug, "agp": sorted(plugins)}
+            "levels": len(levels), "libraries": native, "debug": debug, "agp": sorted(plugins),
+            "assets": assets, "dex": dex, "startup_profiles": profiles}
 
 
 def inspect_aab(path, test_only):
@@ -156,18 +284,19 @@ def inspect_aab(path, test_only):
     check(any(a.get(ANDROID+"screenOrientation") in ("1", "portrait") for a in app.findall("activity")),
           "expected portrait activity")
     jar = run("jarsigner", "-J-Duser.language=en", "-verify", path)
-    check("jar verified." in jar and "unsigned entries" not in jar.lower(), "AAB JAR signature")
+    check("jar verified." in jar and not any(warning in jar.lower() for warning in (
+        "unsigned entries", "has expired", "not yet valid", "disabled algorithm", "treated as unsigned")),
+        "AAB JAR signature")
     cert = run("keytool", "-J-Duser.language=en", "-printcert", "-jarfile", path)
-    fingerprint = re.search(r"SHA256:\s*([A-Fa-f0-9:]{95})", cert)
-    check(fingerprint and ("TEST ONLY" in cert) == test_only and "Android Debug" not in cert,
-          "incorrect upload certificate class")
+    fingerprint = certificate_digest(cert, test_only)
     report = inspect_zip(path)
-    report.update(signer=fingerprint[1].replace(":", "").lower(), signing="TEST ONLY" if test_only else "upload",
-                  bundle_alignment=prefs["alignment"], bundletool=BUNDLETOOL)
+    report.update(signer=fingerprint, signing="TEST ONLY" if test_only else "upload",
+                  bundle_alignment=prefs["alignment"], bundletool=BUNDLETOOL, jarsigner=True,
+                  bundletool_validate=True, profileable=False, allow_backup=False)
     return report
 
 
-def inspect_apk(path, debug=False):
+def inspect_apk(path, debug=False, test_only=False):
     sdk = BT / ("aapt.exe" if os.name == "nt" else "aapt")
     info = run(sdk, "dump", "badging", path)
     check(f"name='{PACKAGE}' versionCode='{CODE}' versionName='{VERSION}'" in info, "APK identity")
@@ -179,24 +308,38 @@ def inspect_apk(path, debug=False):
     check(debug or "E: profileable" not in attrs, "APK profiling enabled")
     sign = run("java", "-Duser.language=en", "-jar", BT / "lib/apksigner.jar",
                "verify", "--print-certs", path)
-    fingerprint = re.search(r"certificate SHA-256 digest: ([A-Fa-f0-9]{64})", sign)
-    check(fingerprint, "APK signature digest missing")
+    fingerprint = re.findall(r"certificate SHA-256 digest: ([A-Fa-f0-9]{64})", sign)
+    check(len(fingerprint) == 1 and ("TEST ONLY" in sign) == test_only, "APK signer mismatch")
+    if not debug and not test_only:
+        check(fingerprint[0].lower() == upload_pin(), "APK upload certificate mismatch")
     align = BT / ("zipalign.exe" if os.name == "nt" else "zipalign")
     run(align, "-c", "-P", "16", "4", path)
     report = inspect_zip(path, debug)
-    report.update(signer=fingerprint[1].lower(), zipalign=True)
+    report.update(signer=fingerprint[0].lower(), zipalign=True, apksigner=True,
+                  signing="debug" if debug else "TEST ONLY" if test_only else "upload")
     return report
 
 
 def verify(bundle=None, apk=None, test_only=False, debug=False):
+    check(bundle or apk, "no Android package provided")
+    check(not debug or (apk and not bundle and not test_only), "debug mode expects only a debug APK")
+    for path in (bundle, apk):
+        if path:
+            check(("TEST-ONLY" in path.name.upper()) == test_only, "test package naming mismatch")
+    if not test_only and not debug:
+        upload_pin()
     report = {"package": PACKAGE, "version": VERSION, "code": CODE, "min_sdk": 24,
               "target_sdk": 36, "compile_sdk": 36, "permissions": []}
     if bundle:
         report["aab"] = inspect_aab(bundle, test_only)
     if apk:
-        report["apk"] = inspect_apk(apk, debug)
+        report["apk"] = inspect_apk(apk, debug, test_only)
     if bundle and apk and not debug:
         check(report["apk"]["signer"] == report["aab"]["signer"], "test signing certificate mismatch")
+        for section in ("dex", "assets", "startup_profiles"):
+            check(report["apk"][section] == report["aab"][section], f"bundle and APK differ in {section}")
+        for name, lib in report["aab"]["libraries"].items():
+            check(lib["sha256"] == report["apk"]["libraries"][name]["sha256"], "native library mismatch")
     return report
 
 
@@ -209,4 +352,7 @@ if __name__ == "__main__":
     options = parser.parse_args()
     if not options.bundle and not options.apk:
         parser.error("supply --bundle and/or --apk")
-    print(json.dumps(verify(**vars(options)), indent=2))
+    try:
+        print(json.dumps(verify(**vars(options)), indent=2))
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None

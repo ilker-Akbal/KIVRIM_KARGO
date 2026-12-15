@@ -1,42 +1,36 @@
-# KIVRIM KARGO · Gizlilik, izinler ve içerik · 0.6.0
+# KIVRIM KARGO · Gizlilik, izinler ve içerik · 0.7.0
 
-**15 Aralık 2026 · PARTIAL.** Bu dosya yerel incelemeyi ve yayın öncesi taslakları içerir. Mağaza beyanı gönderilmedi. Yayıncının doğrulanmış adı ve gizlilik iletişim kanalı ile herkese açık politika URL’si eksik. **Politikanın yayımlanması ve resmî mağaza işlemleri BLOCKED.**
+**16 Aralık 2026 · PARTIAL.** Gizlilik ve destek metinlerinin güncel kopyaları aşağıdaki dört HTML dosyasında. Yerel HTTP kontrolleri tamamlandı. Site yayımlanmadı ve mağazalara beyanda bulunulmadı.
 
-## Gizlilik politikası taslağı · TR
+| Sayfa | Türkçe | English | Yayın durumu |
+|---|---|---|---|
+| Gizlilik | [Gizlilik politikası](../public/tr/privacy/index.html) | [Privacy policy](../public/en/privacy/index.html) | PUBLIC PRIVACY URL BLOCKED |
+| Destek | [Oyuncu desteği](../public/tr/support/index.html) | [Player support](../public/en/support/index.html) | PUBLIC SUPPORT URL BLOCKED |
 
-**KIVRIM KARGO · 0.6.0**
+**IN-APP PUBLIC PRIVACY LINK BLOCKED.** Gerçek adres doğrulanmadığından uygulamaya harici bağlantı eklenmedi. [Ayarlar → Gizlilik](../scripts/ui/menus.gd) çevrim dışı çalışır. Android API 34 emülatöründe 0.7.0 sürümüyle [Türkçe ve İngilizce özet](../scripts/ui/strings.gd) doğrulandı. Özetin içerik tarihi 15 Aralık, HTML taslaklarının tarihi 16 Aralık 2026.
 
-Oyun çevrim dışı çalışır. Hesap açmanız veya adınızı, adresinizi ya da iletişim bilgilerinizi vermeniz gerekmez. Oyunda reklam, uygulama içi ödeme ve diğer oyuncularla mesajlaşma yoktur.
+### Yayımdan önce
 
-**Cihazınızda neler saklanır?** Kaldığınız yerden devam edebilmeniz için oyun son oynadığınız rotayı, açtığınız ve tamamladığınız bölümleri, en iyi hamle sayılarını, istasyon geliştirmelerini ve altın plakaları saklar. Pullar ve albüm kartları bu kayıttan hesaplanır. Dil, ses, yazı boyutu, kontrast ve animasyon tercihleri de cihazınızda kalır.
+1. Yayıncının doğrulanmış adı, destek e-postası, gizlilik iletişimi ve yürürlük tarihini her iki dile ekleyin. Destek talepleri ve barındırma günlükleri için uygulanacak veri işleme ve saklama koşullarını gerçek hizmete göre açıklayın. Kişisel kayıt dosyası talep etmeyin.
+2. Sayfalarda doğrulanmış Android ve Windows davranışı anlatılıyor. iOS desteği duyurulmadan önce gerçek paketteki silme, yedekleme ve izinleri ekleyin.
+3. Yayıncı onayından sonra yalnız `public/` içeriğini statik barındırmaya alın. Her dilde gizlilik ve destek sayfasının giriş gerektirmeden açıldığını ve bağlantıların aynı dili koruduğunu sınayın. [Mağaza alanlarına](MAGAZA_METINLERI.md) gerçek URL’leri girin. Yerel deneme adresi kullanmayın.
+4. Doğrulanmış politika adresiyle isteğe bağlı uygulama bağlantısını ekleyin. İnternetsizken yine yerel metin açılmalı. Dil yönlendirmesi ve hata davranışını ayrıca sınayın.
 
-**Cihaz bilgileri nasıl kullanılır?** Oyun dokunuşları ve tuşları hamleleriniz için, ekran ölçülerini düğmeleri yerleştirmek için kullanır. Android’de Godot oyun motoru başlarken sistemin sağladığı Android kimliğini yerel olarak okur. Oyun bu kimliği profilinize yazmaz, sizi izlemek için kullanmaz ve göndermez. Konumunuza, kameranıza veya mikrofonunuza erişim istemez.
+## Yerel web kontrolü · PASS
 
-**Paylaşım ve saklama.** Oyun bilgilerinizi bize, reklam ağlarına veya başka kişilere iletmez. Oyun sunucusu ya da bulut kayıt hizmeti yoktur. Oyun, kayıt bozulursa ilerlemenizi kurtarabilmek için aynı uygulama alanında bir yedek tutar. Oyun kaydı ve yedeği, yenilenene veya silinene kadar bu cihazda kalır. İşletim sisteminizin kendi yedekleme ve cihaz taşıma ayarları ayrıca geçerli olabilir.
+[Denetim betiği](../tools/check_public.py) yalnız `127.0.0.1` üzerinde geçici bir sunucu başlatır ve çıkarken kapatır. Python ortamında Playwright 1.57.0 ve tarayıcıları kurulu olmalı. Proje kökünde `python -B tools/check_public.py --all` üç motoru çalıştırır. `--all` olmadan Chromium çalışır.
 
-**Silme.** Android’de sistem ayarlarından oyunun uygulama verilerini temizlemek yerel kaydı ve yedeği siler. Windows’ta oyunu kapattıktan sonra oyunun kullanıcı verisi klasöründeki `profile.json`, `profile.json.bak` ve varsa bunlara ait `.tmp` dosyalarını kaldırabilirsiniz. Bu işlem ilerlemenizi ve ayarlarınızı siler. Bizde geri yükleyebileceğimiz bir kopya bulunmaz.
+| Motor | HTTP sayfası | Yerleşim | Bağlantı | En düşük ölçülen metin kontrastı |
+|---|---:|---:|---:|---:|
+| Chromium 143.0.7499.4 | 4 | 40 | 40 | 6,43∶1 |
+| WebKit 26.0 | 4 | 40 | 40 | 6,43∶1 |
+| Firefox 144.0.2 | 4 | 40 | 40 | 6,43∶1 |
 
-## Draft privacy policy · EN
-
-**KIVRIM KARGO · 0.6.0**
-
-The game works offline. You don’t need an account, a name, an address or contact details to play. There are no ads, in-app payments or messages between players.
-
-**What stays on your device?** To let you continue playing, the game saves your last route, unlocked and completed levels, best move counts, station upgrades and gold plaques. It calculates your stamp balance and album cards from this record. It also remembers your language, sound, text size, contrast and animation settings.
-
-**How does the game use device information?** It uses taps and key presses to play and screen dimensions to position controls. On Android, the Godot engine reads the system’s Android ID locally at startup. The game does not save this ID in your profile, use it to track you or send it anywhere. It does not ask for access to your location, camera or microphone.
-
-**Sharing and retention.** The game does not send your information to us, ad networks or anyone else. There is no game server or cloud save service. The game keeps a backup in the same app storage to recover from a damaged save. Your save and backup stay on the device until replaced or deleted. Your operating system’s own backup and device transfer settings may also apply.
-
-**Deletion.** On Android, clearing the game’s app data in system settings removes your local save and backup. On Windows, close the game and remove `profile.json`, `profile.json.bak` and any matching `.tmp` files from the game’s user data folder. This deletes your progress and settings. We have no copy to restore.
-
----
+- 320×568, 390×844, 844×390, 768×1024 ve 1280×900 görünüm alanlarında %100 ve %200 metin boyutlarıyla **120 yerleşim** denendi. Yatay taşma ile bağlantıların çakışması ve 44 × 44 CSS pikselinden küçük kalması denetlendi.
+- JavaScript sayfalarda kapalıydı. Tarayıcı testi dil geçişini, gizlilik ve destek bağlantılarını, bölüm hedeflerini, bağlantı adlarını, başlık ağacını, sayfa dilini, görseli ve alternatif metin alanını kontrol etti. Başka bir kaynağa istek veya çerez gözlenmedi. Chromium’da sekme sırası, görünür odak ve içeriğe atlama da sınandı.
+- Bunlar tarayıcıdaki otomatik kontrollerdir. Gerçek telefon, ekran okuyucu ve herkese açık site üzerinden erişim **NOT TESTED**. WebKit denemesi iOS uygulama testi yerine geçmez.
 
 ## Yayıncı için teknik inceleme
-
-Yukarıdaki iki metne yayımdan önce gerçek yayıncı adı, iletişim yöntemi ve yürürlük tarihi eklenmeli. Bir destek kanalı açıldığında bu kanaldan gelen bilgilerin kullanım amacı ve saklama süresi ayrıca açıklanmalı. iOS metnine, gerçek pakette doğrulanmış silme ve yedekleme davranışı eklenmeli. Aşağıdaki teknik notlar mağaza sayfasına kopyalanmaz.
-
-0.6.0 kaynaklarında [Ayarlar → Gizlilik](../scripts/ui/menus.gd) yoluyla Türkçe ve İngilizce çevrim dışı özet açılıyor. [Uygulama metni](../scripts/ui/strings.gd) Android kimliğini, kaydı, yerel yedeği ve silmeyi açıklıyor. Yayıncı bilgisi ve bağlantısı bu özette de eksik.
 
 ### Kaynak ve veri akışı
 
@@ -48,26 +42,28 @@ Yukarıdaki iki metne yayımdan önce gerçek yayıncı adı, iletişim yöntemi
 | Ağ, hesap ve üçüncü taraflar | Oyun sahne ve betiklerinde uzak adres, HTTP istemcisi, soket bağlantısı, WebView, oturum açma, konum, medya alma, reklam kimliği, sosyal paylaşım ya da başka uygulamaya profil aktarma akışı saptanmadı. Geliştiriciye telemetri veya çökme gönderme kodu yok. |
 | SDK ve araçlar | Godot, AndroidX ve yerel ses/görsel kaynakları kullanılıyor. Oyun tarafında AdMob, Google Play Billing, StoreKit, analitik ya da çökme raporlama eklentisi yok. Test profilleri, ölçüm araçları ve laboratuvar APK’sı yayın akışından ayrı. İşletim sistemi veya mağazanın kendi tanılama işlemleri bu kod taramasının dışında. |
 
+**Kayıt silme.** [Profil kodu](../scripts/services/profile.gd) ana dosyayı okuyamazsa aynı dizindeki `profile.json.bak` kopyasını dener. Yalnız ana dosyayı silmek ilerlemeyi sıfırlamayabilir. Windows için [Godot’un varsayılan kullanıcı dizini](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html) ve proje adı esas alındı. HTML’de ana dosya, yedek ve iki geçici ad açıkça yazılı. Android’de [uygulama verilerini temizlemek](https://support.google.com/android/answer/7431795?hl=en) kayıt ve yedeği kaldırır. Önbellek ayrı tutulur. Gerçek kullanıcı kaydına dokunulmadı.
+
 ### Android izin raporu
 
-Başlangıçta `2a2ef08` kaynaklarını ve eski `build/android/KivrimKargo-debug.apk` dosyasını inceledik. 0.5.0 paketinin SHA-256 özeti `11624f8b557627d03670b43e298e4b68a85f2e0ed58fd8e98074786921f6ed3a`. Aynı dosya adı yeni derlemede tekrar kullanılıyor.
+Başlangıçta `1d96730` kaynakları, önceki APK ve test AAB’si incelendi. Eski `build/android/KivrimKargo-debug.apk` SHA-256 değeri `39cf05665f58b85b57d7459097b4412ae4c33158cdd999dcf35fbf8d0aa68a0e`. Aynı ad 0.7.0 için tekrar kullanıldı. Güncel paket doğrulama sonuçları [Android yayın raporunda](ANDROID_YAYIN.md).
 
 Tüm paketlerin kimliği `com.kivrimkargo.game`. Aşağıdaki güncel dosya adları `build/android/` klasörüne göre verilmiştir. **TEST ONLY** paketleri üretim anahtarıyla imzalanmadı.
 
 | İncelenen paket | Sürüm · kod | min / hedef SDK | İstenen izin | Debug | allowBackup | DEX / sınıf |
 |---|---|---|---|---|---|---|
-| Başlangıç debug APK | 0.5.0 · 5 | 24 / 36 | 0 | Evet | false | 13 / 3.887 |
-| `KivrimKargo-debug.apk` | 0.6.0 · 6 | 24 / 36 | 0 | Evet | false | 13 / 3.887 |
-| `KivrimKargo-0.6.0-TEST-ONLY.aab` | 0.6.0 · 6 | 24 / 36 | 0 | Hayır | false | 1 / 3.882 |
-| `KivrimKargo-0.6.0-TEST-ONLY-universal.apk` | 0.6.0 · 6 | 24 / 36 | 0 | Hayır | false | 1 / 3.882 |
+| Başlangıç debug APK | 0.6.0 · 6 | 24 / 36 | 0 | Evet | false | 13 / 3.887 |
+| `KivrimKargo-debug.apk` | 0.7.0 · 7 | 24 / 36 | 0 | Evet | false | 13 / 3.887 |
+| `KivrimKargo-0.7.0-TEST-ONLY.aab` | 0.7.0 · 7 | 24 / 36 | 0 | Hayır | false | 1 / 3.882 |
+| `KivrimKargo-0.7.0-TEST-ONLY-universal.apk` | 0.7.0 · 7 | 24 / 36 | 0 | Hayır | false | 1 / 3.882 |
 
-**Manifest denetimi · PASS.** APK’larda Android SDK Build Tools 36.1.0 içindeki `aapt2 dump permissions`, `dump badging` ve `dump xmltree … --file AndroidManifest.xml` çıktıları, AAB’de bundletool 1.18.3 ile `dump manifest --module=base` çıktısı incelendi. [Paket doğrulayıcı](../tools/android_verify.py) bu manifestleri ayrıca denetliyor. Dört pakette de `INTERNET`, `ACCESS_NETWORK_STATE`, `AD_ID`, konum, kamera, `RECORD_AUDIO`, depolama, medya ve faturalandırma izni yok. 0.6.0 debug APK’sında [kabuk üzerinden profilleme](https://developer.android.com/guide/topics/manifest/profileable-element) açık. Test imzalı AAB ve evrensel APK’da bu öğe yok.
+**Manifest denetimi · PASS.** APK’larda Android SDK Build Tools 36.1.0 içindeki `aapt2 dump permissions`, `dump badging` ve `dump xmltree … --file AndroidManifest.xml` çıktıları, AAB’de bundletool 1.18.3 ile `dump manifest --module=base` çıktısı incelendi. [Paket doğrulayıcı](../tools/android_verify.py) bu manifestleri ayrıca denetliyor. 0.7.0 paketlerinin hiçbirinde `INTERNET`, `ACCESS_NETWORK_STATE`, `AD_ID`, konum, kamera, `RECORD_AUDIO`, depolama, medya ve faturalandırma izni yok. 0.7.0 debug APK’sında [kabuk üzerinden profilleme](https://developer.android.com/guide/topics/manifest/profileable-element) açık. Test imzalı AAB ve evrensel APK’da bu öğe yok.
 
 AndroidX `ProfileInstallReceiver` üzerindeki [android:permission](https://developer.android.com/guide/topics/manifest/receiver-element) çağrıyı gönderen taraftan `android.permission.DUMP` ister. Oyun bu izni talep etmiyor. `FileProvider` ve `InitializationProvider` dışa kapalı. [Android’in yedekleme açıklamasına](https://developer.android.com/identity/data/autobackup) göre `allowBackup=false` bazı cihazlarda cihazdan cihaza sistem aktarımını önlemeyebilir.
 
 **Cihaz kimliği.** Kurulu Godot 4.7.2 şablonunun `android_source.zip` arşivindeki debug ve release `godot-lib.template_*.aar` dosyalarının `classes.jar` içeriğini inceledik. `Godot` kurucusu `GodotIO` oluşturuyor. Bu sınıfın kurucusu `Settings.Secure.getString` ile `android_id` okuyup `uniqueId` alanında tutuyor. Android 8 ve sonrasında [ANDROID_ID](https://developer.android.com/reference/android/provider/Settings.Secure#ANDROID_ID) imza anahtarı, kullanıcı ve cihaz bileşimine bağlı. Proje betikleri `OS.get_unique_id()` çağırmıyor. Profilde tanımlayıcı alanı bulunmuyor. AndroidX ve Godot içinde kamera veya kimlik ile ilgili bir API adının geçmesi tek başına sunucu aktarımı kanıtı sayılmaz.
 
-**Paket taramasının kapsamı.** Dört paketin tüm DEX dosyalarında ve arşiv yollarında Google Mobile Ads, Google Analytics, Firebase, Crashlytics, Play Billing, Facebook Ads, Unity Ads, AppLovin, Sentry, Bugsnag, AppsFlyer, Adjust, Mixpanel, Segment, Flurry ve Amplitude için bilinen ad alanları aranıp eşleşme bulunmadı. Üç mimaride yalnızca `libgodot_android.so` ve `libc++_shared.so` vardı. Her pakette 162 bölüm vardı. Araç, test veya profil JSON’u görülmedi. Statik tarama, adları değiştirilmiş tüm kodları saptama garantisi vermez. Ağ trafiği kaydı **NOT TESTED**.
+**Paket taramasının kapsamı.** Tablodaki paketlerin tüm DEX dosyalarında ve arşiv yollarında Google Mobile Ads, Google Analytics, Firebase, Crashlytics, Play Billing, Facebook Ads, Unity Ads, AppLovin, Sentry, Bugsnag, AppsFlyer, Adjust, Mixpanel, Segment, Flurry ve Amplitude için bilinen ad alanları aranıp eşleşme bulunmadı. Üç mimaride yalnızca `libgodot_android.so` ve `libc++_shared.so` vardı. Her pakette 162 bölüm vardı. Araç, test veya profil JSON’u görülmedi. Statik tarama, adları değiştirilmiş tüm kodları saptama garantisi vermez. Ağ trafiği kaydı **NOT TESTED**.
 
 ### Google Play Data Safety
 
@@ -79,25 +75,48 @@ AndroidX `ProfileInstallReceiver` üzerindeki [android:permission](https://devel
 ### Apple App Privacy
 
 - [x] [Apple’ın toplama ve izleme tanımları](https://developer.apple.com/app-store/app-privacy-details/) uyarınca eldeki oyun koduna göre **Data Not Collected** ve **izleme yok** yanıtları önerilir. Cihaz içinde hesaplanan ilerleme ve rekorlar geliştiriciye gitmiyor.
-- [ ] **iOS BUILD BLOCKED.** Kurulu `ios.zip` şablonundaki `PrivacyInfo.xcprivacy` içinde yer tutucular var. Oluşan uygulamanın gizlilik manifesti, izin açıklamaları ve SDK raporu henüz doğrulanmadı. macOS’ta arşivdeki gerçek `Info.plist`, yetkiler, [gerekçe gerektiren API’ler](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api), [SDK imzaları ve manifestleri](https://developer.apple.com/support/third-party-SDK-requirements/) ile Xcode gizlilik raporunu inceleyin. Profil, tanılama, kimlik ve oyun verisi yanıtlarını buna göre sonlandırın.
+- [ ] **iOS BUILD BLOCKED.** [iOS ön ayarında](../export_presets.cfg) izleme kapalı, kamera, mikrofon ve fotoğraf izin açıklamaları boş. Godot 4.7.2 `ios.zip` şablonundaki `PrivacyInfo.xcprivacy` henüz `NSPrivacyAccessedAPITypes` için `$priv_api_types`, izleme için `$priv_tracking`, veri toplama için `$priv_collection` şablon alanlarını içeriyor. Bu değerlerden son API listesi çıkarılamaz. Oluşan uygulamanın gizlilik manifesti, izin açıklamaları ve SDK raporu henüz doğrulanmadı. macOS’ta arşivdeki gerçek `Info.plist`, yetkiler, [gerekçe gerektiren API’ler](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api), [SDK imzaları ve manifestleri](https://developer.apple.com/support/third-party-SDK-requirements/) ile Xcode gizlilik raporunu inceleyin. Profil, tanılama, kimlik ve oyun verisi yanıtlarını buna göre sonlandırın.
 - [ ] [App Review 5.1.1(i)](https://developer.apple.com/app-store/review/guidelines/#privacy) uyarınca herkese açık politika bağlantısını App Store Connect’e ve uygulama içinde kolay ulaşılır bir yere ekleyin. Çevrim dışı özet tek başına bu bağlantı gerekliliğini karşılamaz.
 
 ## İçerik ve yaş derecelendirmesi
 
-**Resmî sonuç yok.** [Google Play IARC süreci](https://support.google.com/googleplay/android-developer/answer/9859655?hl=en), [Apple soru başlıkları](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/) ve [Apple derecelendirme adımları](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating/) temel alındı. Aşağıdaki yanıtlar herkese açık kılavuzlardan ve oyundan hazırlanmıştır. Canlı konsolların bölgeye göre değişebilen soruları doldurulmadı.
+**AGE RATING NOT SUBMITTED.** Aşağıdakiler yayıncının resmî anketi doldururken gözden geçireceği önerilerdir. Hedef yaş seçilmedi. Canlı mağaza anketleri ve bölgesel sonuçlar doğrulanmadı. Oyunun [kuralları](../scripts/core/rules.gd), [metinleri](../scripts/ui/strings.gd), [ödül hesabı](../scripts/services/profile.gd), [sesleri](../scripts/services/sound.gd) ve [oyunda çekilen Android görselleri](magaza/README.md) incelendi. Ana menü, bulmaca, engel, rota, istasyon, kart, plaka ve sonuç sahneleri değerlendirmeye dahil.
 
-| Konu | Önerilen yanıt ve dayanak |
+### Google Play · IARC soru taslağı
+
+[Google Play içerik derecelendirmesi](https://support.google.com/googleplay/android-developer/answer/9859655?hl=en) sürecinde yayıncı geçerli bir iletişim adresiyle oyun kategorisini seçmeli. Aşağıdaki başlıklar canlı formun birebir kopyası değildir.
+
+| Soru | Öneri | Dayanak |
+|---|---|---|
+| Hangi tür içerik sunuluyor? | Oyun · mantık bulmacası | Tek oyuncu paket zincirini kıvırarak hedefe yerleştiriyor. |
+| Şiddet, kan, korku veya tehdit var mı? | Hayır | Çarpılar ve uyarı sesleri geçersiz inişi gösteriyor. Karakterlere zarar verilmiyor. |
+| Cinsellik, çıplaklık, yetişkin dili, madde kullanımı veya ayrımcı içerik var mı? | Hayır | Görsellerde paketler, posta istasyonları ve manzaralar bulunuyor. Metinler teslimat ve oyun kurallarını anlatıyor. |
+| Kumar, bahse girme veya rastgele ödül var mı? | Hayır | Her ilk teslimat bir pul verir. Her rota tamamlandığında belirli bir kart açılır. Pulu nakde çevirme yok. |
+| Reklam veya gerçek parayla dijital ürün satın alma var mı? | Hayır | Vitrin ve istasyonlar yalnız oyunla kazanılan pulları kullanıyor. |
+| Kullanıcılar içerik, mesaj veya gerçek konum paylaşabilir mi? | Hayır | Hesap, sohbet, kullanıcı üretimi içerik ve sosyal ağ yok. |
+| Sınırsız web erişimi veya ağdan ek içerik sunuluyor mu? | Hayır | 162 bölüm, çizimler ve ipucu araması cihazda. Oyun içinde tarayıcı yok. |
+
+### Apple · Age Rating soru taslağı
+
+[Apple soru başlıkları](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions/) ve [derecelendirme adımları](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating/) esas alındı. Sıklık sorularında “Yok”, özellik sorularında “Hayır” öneriliyor.
+
+| Soru grubu | Önerilen yanıt ve gözlem |
 |---|---|
-| Tür | Tek oyunculu mantık bulmacası. [Kurallar](../scripts/core/rules.gd) paketleri çerçeveye ve işaretli karelere yerleştirmeyi sınar. |
-| Şiddet, silah, kan, korku | Yok. Çarpılar ve kısa uyarı sesleri geçersiz hamleyi gösterir. Canlılara zarar verme, dövüş veya korku sahnesi yok. |
-| Dil, yetişkin temaları, cinsellik, çıplaklık, madde kullanımı, sağlık | Yok. Metinler teslimat, oyun kuralları ve ayarlarla ilgilidir. Flört, tedavi ve sağlık önerisi yok. |
-| Kumar, benzetimli kumar, yarışma, rastgele ödül | Yok. İlk teslimat başına sabit bir pul, her dokuz teslimata bir kart var. Kişisel rekor yerel. Bahis, sıralama ve rastgele kutu yok. |
-| Reklam, satın alma, dijital ürün satışı | Hayır. Pul kazanılır ve belirli süslemelere harcanır. Para karşılığı alınamaz veya nakde çevrilemez. |
-| İnternet, kullanıcı etkileşimi, konum, kullanıcı içeriği | Hayır. Serbest tarayıcı, ağdan indirilen bölüm, sohbet, sosyal akış, kullanıcı paylaşımı veya konum gösterimi yok. |
-| Kişisel veri, ebeveyn denetimi, yaş doğrulaması | Oyuncudan kimlik bilgisi istenmiyor. Android’in yerel kimlik okuması yukarıda açıklanıyor. Oyun içinde yaş doğrulaması veya ebeveyn denetim aracı yok. |
-| Çocuklara özgü işlevler | Çocuk profili ve çocuklara özel mod yok. Renkli çizimler ve maskot, hedef kitle değerlendirmesinde dikkate alınmalı. |
+| Ebeveyn denetimi veya yaş doğrulaması? | Hayır. Metin boyutu ve yüksek kontrast erişilebilirlik ayarlarıdır. |
+| Web, kullanıcı içeriği, sosyal akış, sohbet, konum paylaşımı veya reklam? | Hayır. Sosyal ağın yaşa göre kısıtlanması sorusu uygulanamaz. |
+| Kaba dil ve mizah, korku, alkol, tütün, uyuşturucu, flört? | Yok. Paket maskotu ve çevre çizimleri posta temasını izliyor. |
+| Tıbbi bilgi, tedavi, sağlık veya yaşam tarzı önerileri? | Yok. İpuçları yalnızca bir dönüş önerir. |
+| Yetişkin temaları, cinsel içerik veya çıplaklık? | Yok. |
+| Çizgi film veya gerçekçi şiddet, ağır şiddet ya da silah? | Yok. |
+| Kumar, benzetimli kumar, yarışma veya rastgele içerik kutusu? | Yok. Kişisel hamle rekoru cihazda tutuluyor. Başka oyunculara karşı sıralama, bahis veya rastgele satış yok. |
 
-Hedef yaş grubunu yayıncı kararlaştırmalı. Çocuklar hedef kitleye dahil edilirse [Google Play Aileler koşulları](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en) ve Apple’ın [Kids Category kuralları](https://developer.apple.com/app-store/review/guidelines/#kids-category) ayrıca değerlendirilir. Resmî anket sonucundan önce mağaza metnine yaş etiketi eklenmemeli.
+### Çocuklar hedef kitleye dahil edilirse
+
+Oyunda çocuk profili ve çocuklara özgü mod yok. Renkli çizimler ve maskot [hedef kitle seçiminde](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en) yine de dikkate alınmalı. Bu seçim resmî içerik derecelendirmesinden ayrıdır.
+
+- Google Play’de çocukları içeren herhangi bir yaş grubu seçildiğinde [Families koşulları](https://support.google.com/googleplay/android-developer/answer/9893335?hl=en) uygulanır. İçeriğin, görsellerin ve bağlı API/SDK’ların seçilen yaşlara uygunluğu ayrıca incelenmeli. Android kimliğinin yerel okuması, çocukların cihaz verileri ve gizlilik beyanı birlikte değerlendirilmeli.
+- Yalnız çocuklara yönelik kullanımda çocuk hizmetlerine uygun olmayan API/SDK’lar kullanılmamalı. Karma kitlede böyle bir SDK için tarafsız yaş ekranı ve çocukların verilerini toplamama koşulları kontrol edilmeli. Mevcut sürümde reklam ve konum izni yok. İleride reklam eklenirse çocuklara ve yaşı bilinmeyen kişilere gösterimler için ailelere uygun onaylı SDK ve içerik kuralları yeniden değerlendirilmeli.
+- Apple [Kids Category kurallarını](https://developer.apple.com/app-store/review/guidelines/#kids-category) ayrıca inceleyin. Bu kategori seçilirse dış bağlantıların ebeveyn denetimi, analitik ve reklam koşullarını gözden geçirin. Resmî sonuçtan önce mağaza metnine yaş etiketi eklemeyin.
 
 ## Gelir modeli
 

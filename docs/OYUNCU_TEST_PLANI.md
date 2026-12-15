@@ -1,6 +1,6 @@
-# KIVRIM KARGO · v0.5.0 · Oyuncu testi
+# KIVRIM KARGO · v0.7.0-rc1 · Oyuncu testi
 
-**İnsan oyuncu testi · NOT TESTED**
+**HUMAN PLAYTEST NOT TESTED.** [Kısa gözlem formu ve test kurulumu](OYUNCU_TEST_FORMU.md)
 
 Bir oyuncu ve bir gözlemciyle iki ayrı oturum planlayın. İlk oturum 25, ikinci oturum 20 dakika sürer. Buradaki sorular test planıdır. Henüz gözlem kaydı yoktur.
 

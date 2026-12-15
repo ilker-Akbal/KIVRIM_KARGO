@@ -1,6 +1,8 @@
-"""Check the Android listing and source icons. Read-only, needs Pillow."""
+"""Validate Android listing inputs. --stage copies the phone set into build/play/."""
+import argparse
 from hashlib import sha256
 from pathlib import Path
+from shutil import copyfile
 
 from PIL import Image
 
@@ -9,6 +11,31 @@ BRAND = ROOT / "assets/brand"
 STORE = ROOT / "docs/magaza/android"
 SCENES = ("home", "fold", "chain", "preview", "target", "routes",
           "station", "album", "plaques", "result")
+PHONE = ("preview", "chain", "target", "fold", "routes", "station", "album", "result")
+
+
+def stage_listing():
+    dest = ROOT / "build/play/0.7.0-rc1"
+    files = {Path("icon.png"): BRAND / "play-512.png", Path("feature.png"): STORE / "feature.png"}
+    for lang in ("tr", "en"):
+        for n, name in enumerate(PHONE, 1):
+            src = STORE / lang / f"{SCENES.index(name)+1:02d}-{name}.png"
+            files[Path(lang) / "phone" / f"{n:02d}-{name}.png"] = src
+    if len(files) != 18 or len(set(files.values())) != 18:
+        raise ValueError("Expected 16 unique shots, one icon and one feature graphic")
+    unexpected = {p.relative_to(dest) for p in dest.rglob("*") if p.is_file()} - files.keys()
+    if unexpected:
+        raise ValueError("Unexpected files in the Play listing folder. Review before staging.")
+    for rel, src in files.items():
+        path = dest / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.read_bytes() != src.read_bytes():
+            raise ValueError(f"Refusing to overwrite modified image {rel}")
+        if not path.exists():
+            copyfile(src, path)
+        if path.read_bytes() != src.read_bytes():
+            raise ValueError(f"Staging verification failed for {rel}")
+    print("PASS: TR + EN, 8 phone screenshots each, shared icon and graphic:", dest)
 
 
 def check(path, size, mode="RGB"):
@@ -22,6 +49,9 @@ def check(path, size, mode="RGB"):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage", action="store_true")
+    args = parser.parse_args()
     images = set()
     for lang in ("tr", "en"):
         files = sorted((STORE / lang).glob("*.png"))
@@ -60,7 +90,9 @@ def main():
     for size in (32, 48, 64):
         check(BRAND / f"small-{size}.png", (size, size))
     print("PASS: 20 distinct Android frames, 1 feature graphic, 9 icon sources")
-    print("Select no more than 8 phone screenshots per language. No iOS screenshots checked.")
+    if args.stage:
+        stage_listing()
+    print("No iOS screenshots checked.")
 
 
 if __name__ == "__main__":

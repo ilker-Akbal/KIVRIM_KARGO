@@ -1,16 +1,23 @@
-# KIVRIM KARGO · Faz 6 · v0.6.0
+# KIVRIM KARGO · Faz 7 · v0.7.0-rc1
 
-**15 Aralık 2026** · Godot 4.7.2 · Compatibility · TR/EN · Çevrim dışı
+**16 Aralık 2026** · Godot 4.7.2 stable · Compatibility · TR/EN · Çevrim dışı
 
-## Oyuncuya yansıyan değişiklikler
+Başlangıç `main` üzerinde temiz `1d96730` idi. Android kimliği `com.kivrimkargo.game` olarak kaldı. Android ve iOS sürümü 0.7.0, yapı numaraları 7. Windows sürüm alanları 0.7.0.0. RC1 eki yalnız aday dosya adlarına ve raporlara girdi.
 
-Yeni [uygulama ikonu](../assets/brand/launcher.png) kıvrılan üç paketi gösteriyor. Ayarlar'da [gizlilik metni](ekranlar/v6/privacy6.png) çevrim dışı okunabiliyor. 054 ve 153'te çakışma simgesiyle dönüş yönlerini ayırdık. Yön düğmelerinde hata ve öneri işaretlerini büyük metinlerden uzaklaştırdık.
+## Değişiklikler
 
-Bölümler ve kurallar değişmedi. 162 teslimat, 18 rota ve kart, altı istasyon, 18 geliştirme, altı altın plaka, ücretsiz ipucu ve 12 ses efekti korundu. 162 benzersiz pulun 108'i istasyonlara, 54'ü plakalara yeter. Reklam, ödeme veya hesap eklenmedi. v1–v5 dosyaları okunuyor. Yazma biçimi v5 olarak kaldı.
+- [Android paketleme](ANDROID_YAYIN.md) doğrulanmış yükleme sertifikasını denetliyor. [Anahtar aracı](../tools/create_upload_key.ps1) varsayılan olarak yazmıyor. Yeni DEX ve kaynak karşılaştırmaları beklenmeyen SDK veya eksik girdide duruyor.
+- [iOS iş akışı](CI_DOGRULAMA.md) doğrulanmış kimliklerle elle başlatılabilecek şekilde hazırlandı. Yalıtılmış test sahnesi normal oyun paketinden ayrı tutuluyor.
+- [Gizlilik ve destek](GIZLILIK_VE_IZINLER.md) sayfaları yerel HTTP üzerinde sınandı. [Play görselleri](magaza/README.md) iki dilde sekizer kareye ayrıldı. [Metinler](MAGAZA_METINLERI.md) ve yaş taslakları yenilendi.
+- Windows paketi, önceki sürümle oluşturulan kayıtla da sınanabiliyor. [Gönüllü formu](OYUNCU_TEST_FORMU.md) ve sadece temiz test kurulumunu hazırlayan araç eklendi.
 
-## Testler
+## Korunan kapsam
 
-`2a2ef08` üzerinde başlangıçtaki 2.228.980 kontrol yeniden geçti. Son sürümde **2.229.893 otomatik kontrol ve 0 hata**. Paket testleri ve tekrar koşuları toplamın dışında.
+Oyun betiklerinde, sahnelerde, 162 JSON dosyasında ve oyun varlıklarında değişiklik yok. 18 rota, 18 kart, altı istasyon ve 18 aşama, altı plaka, 12 ses efekti korundu. Toplam 162 benzersiz pulun 108’i istasyonlara, 54’ü plakalara yeter. İpucu sınırsız ve ücretsiz. Geri alma ve baştan başlama ücretsiz. Hesap, reklam ve ödeme yok. Kayıt biçimi v5 kaldı.
+
+## Regresyon
+
+Başlangıç ve RC1 ayrı ayrı **2.229.893 kontrol, 0 hata** verdi. Aşağıda tek koşunun dağılımı var. Windows paketinden tekrarlanan arayüz testi ile platform araçları bu sayıya dahil değil.
 
 | Grup | Kontrol | Sonuç |
 |---|---:|---|
@@ -20,10 +27,4 @@ Bölümler ve kurallar değişmedi. 162 teslimat, 18 rota ve kart, altı istasyo
 | Erişilebilirlik | 30.991 | 1.680 yerleşim, üç yazı boyutu, iki dil, yüksek kontrast, güvenli alan ve klavye. |
 | Hareket ve çizim | 15.533 + 498 | Dönüş, geri alma, kapalı animasyon, istasyon ve kart görünümleri. |
 
-[Performans ölçümlerinde](PERFORMANS_RAPORU.md) 054'ün önizlemesindeki medyan çizim çağrısı 41'den 31'e indi. 720×1280, 1080×1920 ve 1080×2400'de Pixel 8 AVD üzerinde 18 normal oyun turunun tamamı 58 FPS ve 20 ms p95 eşiklerini geçti. 126 stres alt ölçümünün yedisi geçmedi.
-
-## Dağıtım
-
-[Windows ZIP](../build/KivrimKargo-Windows-x64-0.6.0.zip) ve [Android debug APK](../build/android/KivrimKargo-debug.apk) kurulum ve kayıt kontrolünden geçti. [Test AAB'sinden](../build/android/KivrimKargo-0.6.0-TEST-ONLY.aab) üretilen APK, 16 KB emülatörde çalıştı. [Mağaza görselleri](magaza/README.md), [metinler](MAGAZA_METINLERI.md) ve [iOS ön ayarı](IOS_DERLEME_HAZIRLIGI.md) hazırlandı.
-
-**Yayın hazırlığı PARTIAL.** Üretim imzası, macOS/Xcode, destek ve politika adresleri, resmî yaş derecelendirmesi bekliyor. Fiziksel cihaz ve [insan oyuncu testi](OYUNCU_TEST_PLANI.md) **NOT TESTED**. [Ayrıntılı durum ve kanıtlar](YAYIN_HAZIRLIK_RAPORU.md).
+Faz 6’nın performans kabul sonuçları ile yeni karşılaştırma [ayrı raporlanıyor](PERFORMANS_RAPORU.md). Çizim kodu veya görsel kalite değişmedi. [Aday kararı ve doğrulanan dosyalar](RELEASE_CANDIDATE_RAPORU.md).

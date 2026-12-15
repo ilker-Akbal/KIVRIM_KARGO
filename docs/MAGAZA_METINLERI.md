@@ -1,6 +1,6 @@
-# KIVRIM KARGO · Mağaza metinleri · 0.6.0
+# KIVRIM KARGO · Mağaza metinleri · 0.7.0
 
-**PARTIAL** · Her alanın kutu içindeki metni kopyalanabilir. Metinler yerel taslaktır. Mağaza hesaplarına girilmedi. iOS metinleri, gerçek iOS sürümündeki özellikler doğrulandıktan sonra kullanılmalı.
+**16 Aralık 2026 · PARTIAL** · Türkçe ve İngilizce metinler iki mağaza için hazırlandı. Mağaza hesaplarına girilmedi. iOS metinleri, gerçek iOS sürümündeki özellikler doğrulandıktan sonra kullanılmalı.
 
 | Alan | Google Play | App Store |
 |---|---|---|
@@ -17,9 +17,17 @@
 
 Apple'ın [ad ve alt başlık](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/) ile [sürüm alanları](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) belgelerini esas aldık. İlk App Store sürümünde yenilik alanı açılmaz. [Ürün sayfası rehberindeki](https://developer.apple.com/app-store/product-page/) 100 karakterin yanında anahtar kelimeler için 100 UTF-8 bayt sınırını da uyguluyoruz.
 
-**BLOCKED** · Yayıncıdan doğrulanmış Google Play destek e-postası, gerçek iletişim bilgilerine ulaşan Apple destek URL'si ve iki mağaza için herkese açık [gizlilik politikası](GIZLILIK_VE_IZINLER.md) URL'si gerekiyor. Aşağıdaki yardım metinleri bu adreslerin yerini tutmaz.
+### Yayın öncesi eksik alanlar
 
-Proje kökünde `python -B tools/check_copy.py` iki dildeki alanların doluluğunu ve uzunluklarını denetler. Satır sonları birer karakter sayılır. Destek metni için ölçüm bilgi amaçlıdır.
+| Alan | Durum | Yerel hazırlık |
+|---|---|---|
+| Google Play destek e-postası | BLOCKED | Yayıncının adı ve doğrulanmış destek e-postası bekleniyor. |
+| App Store destek URL’si | BLOCKED | [TR destek](../public/tr/support/index.html) ve [EN support](../public/en/support/index.html) gerçek iletişim bilgileriyle yayımlanmalı. |
+| Google Play ve App Store gizlilik URL’si | BLOCKED | [TR gizlilik](../public/tr/privacy/index.html) ve [EN privacy](../public/en/privacy/index.html) için doğrulanmış, herkese açık adres yok. |
+
+Yayıncı ve iletişim bilgilerini ekledikten sonra her dili [gizlilik kontrol listesindeki](GIZLILIK_VE_IZINLER.md) koşullara göre doğrulayın. Yerel dosya yollarını veya test sunucusunun adresini mağaza alanlarına girmeyin.
+
+Proje kökünde `python -B tools/check_copy.py` iki dilde 16 metin alanını denetler. Satır sonları birer karakter sayılır. Destek metni için ölçüm bilgi amaçlıdır. Betik ayrıca marka adını proje ayarlarıyla karşılaştırır ve açıklamalardaki temel özellikleri arar. Yerel kontrol web adreslerini veya mağaza onayını doğrulamaz.
 
 ## TR · Türkçe
 
@@ -51,7 +59,7 @@ Sarı bir ekleme dokun. Önce sola ve sağa dönünce paketlerin nereye ineceği
 Bütün paketleri yeşil çerçeveye sığdır. Yıldızlı kareyi son pakete ayır. Yanında bir ok varsa sondan bir önceki paket de okun olduğu kareye gelmeli.
 
 • Sabah Postası’ndan Kutup Işıkları’na uzanan 18 posta rotasında 162 farklı bulmaca çöz.
-• Süre sınırı olmadan düşün. İpucu almak ve hamlelerini geri almak ücretsiz.
+• Süre sınırı olmadan düşün. İstediğin kadar ipucu al, hamlelerini geri al veya baştan başla. Hepsi ücretsiz.
 • Her rotanın dokuz teslimatını bitir, albümün için resimli bir kart kazan. Toplam 18 kart var.
 • Her bölümü ilk kez tamamladığında bir pul kazan. Pullarınla 6 istasyonu üçer aşamada geliştir ve son rotalara ait 6 altın plakayı vitrinine ekle.
 • Bir bulmacayı yeniden açıp daha az hamleyle bitirmeyi dene.
@@ -84,7 +92,7 @@ Paketler çerçevede olduğu hâlde teslimat bitmedi mi? Son paketin yıldızda 
 ### 8 · Sürüm notları
 
 ```text
-Uygulama simgesini yeniledik. Ayarlar üzerinden oyunun hangi bilgileri cihazında tuttuğunu çevrim dışı okuyabilirsin. 162 bulmaca, en iyi hamle sayıları ve koleksiyonun korunuyor.
+Eski kayıtların bu sürümle uyumluluğunu denetledik. 162 bulmaca ve 18 rota aynı kaldı. Kayıt ve gizlilik bilgilerini Ayarlar → Gizlilik bölümünden çevrim dışı okuyabilirsin.
 ```
 
 ## EN · English
@@ -117,8 +125,8 @@ Tap a yellow joint to preview where the parcels would land after a left or right
 Fit every parcel inside the green frame. Save the star for the last parcel. If there’s an arrow beside the star, the parcel just before it belongs on the arrow.
 
 • Solve 162 different puzzles across 18 mail routes, from Morning Mail to Aurora.
-• Take your time. There’s no timer, and hints and undo are free.
-• Finish all nine deliveries on a route to earn an illustrated card. Collect all 18 in your Delivery Album.
+• Take your time. There’s no timer. Hints, undo and restarts are free and unlimited.
+• Collect 18 illustrated cards in your Delivery Album. Finish all nine deliveries on a route to earn its card.
 • Earn a stamp the first time you solve each puzzle. Spend your stamps on three upgrades at each of 6 stations and 6 gold plaques from the final routes.
 • Replay a puzzle and see if you can finish in fewer moves.
 
@@ -150,5 +158,5 @@ Your progress is stored on this device. Keep the app data intact while troublesh
 ### 8 · Release notes
 
 ```text
-We’ve updated the app icon. You can now open Settings to read what the game stores on your device, even when you’re offline. All 162 puzzles, your best move counts and your collection carry over.
+We checked compatibility with earlier saves. All 162 puzzles and 18 routes are unchanged. Open Settings → Privacy to read how the game handles your save, even when you’re offline.
 ```

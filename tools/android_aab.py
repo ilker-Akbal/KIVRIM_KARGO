@@ -11,24 +11,29 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from android_verify import (
-    AGP, ROOT, SCRATCH, OUT, SDK, CODE, PACKAGE, VERSION, SECRET_PREFIX,
-    bundletool, check, run, verify,
+    AGP, ROOT, SCRATCH, OUT, SDK, CODE, PACKAGE, VERSION, SECRET_PREFIX, PASS_ENV,
+    bundletool, certificate_digest, check, run, upload_pin, verify,
 )
 
 TEMPLATE = ROOT / "android/build"
 MANIFEST = TEMPLATE / "src/main/AndroidManifest.xml"
 CONFIG = TEMPLATE / "config.gradle"
 PREFIX = SECRET_PREFIX + "RELEASE_"
-PASS_ENV = "KIVRIM_LOCAL_SIGNING_PASS"
 
 
 def release_credentials():
-    values = tuple(os.environ.get(PREFIX + name) for name in ("PATH", "USER", "PASSWORD"))
-    check(all(values) and Path(values[0]).is_file(), "RELEASE SIGNING BLOCKED")
-    key = Path(values[0]).resolve()
-    check(not key.is_relative_to(ROOT) and not values[1].startswith("-"),
-          "Keep upload keys outside the source tree and use a valid alias.")
-    return key, values[1], values[2]
+    path, alias, password = (os.environ.get(PREFIX + name) for name in ("PATH", "USER", "PASSWORD"))
+    check(path and alias and password, "RELEASE SIGNING BLOCKED: missing upload credentials")
+    upload_pin()
+    key = Path(path)
+    check(key.is_absolute() and key.is_file() and not key.resolve().is_relative_to(ROOT)
+          and key.name.lower() != "debug.keystore" and re.fullmatch(r"[\w][\w. -]*", alias),
+          "RELEASE SIGNING BLOCKED: use an external upload key and a valid alias")
+    cert = run("keytool", "-J-Duser.language=en", "-list", "-v", "-keystore", key,
+               "-alias", alias, "-storepass:env", PASS_ENV, extra_env={PASS_ENV: password})
+    check("Entry type: PrivateKeyEntry" in cert, "RELEASE SIGNING BLOCKED: private key missing")
+    certificate_digest(cert, False)
+    return key, alias, password
 
 
 def validate_preset():
@@ -115,6 +120,7 @@ def sign(unsigned, signed, private_dir, test_only):
     else:
         key, alias, password = release_credentials()
     run("jarsigner", "-keystore", key, "-storepass:env", PASS_ENV, "-keypass:env", PASS_ENV,
+        "-digestalg", "SHA-256",
         "-sigfile", "KIVRIM", "-signedjar", signed, unsigned, alias, extra_env={PASS_ENV: password})
     if not test_only:
         return None
@@ -145,6 +151,7 @@ def build(godot, test_only):
         export_unsigned(godot, unsigned)
         print("Godot export and template restoration verified.", flush=True)
         with TemporaryDirectory(prefix="kivrim-sign-") as temp:
+            check(not Path(temp).resolve().is_relative_to(ROOT), "Private temp directory inside project")
             apk = sign(unsigned, signed, Path(temp), test_only)
         check(not Path(temp).exists(), "Private temporary directory cleanup failed")
         result = verify(signed, apk, test_only)
@@ -163,4 +170,7 @@ if __name__ == "__main__":
     mode.add_argument("--release", action="store_true", help="Use externally provisioned upload credentials")
     parser.add_argument("--godot", default="Godot_v4.7.2-stable_win64_console.exe")
     args = parser.parse_args()
-    build(args.godot, args.test_only)
+    try:
+        build(args.godot, args.test_only)
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from None

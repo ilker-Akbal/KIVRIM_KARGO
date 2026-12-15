@@ -3,13 +3,17 @@
 # separately, then run the external input driver with the matching Godot runtime
 # on the very same extracted PCK. No test files are injected into the ZIP.
 param(
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.6.0',
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.7.0',
+    [ValidatePattern('^rc[1-9]\d*$')][string] $Candidate,
+    [ValidatePattern('^\d+\.\d+\.\d+$')][string] $PreviousVersion,
     [string] $Godot = 'Godot_v4.7.2-stable_win64.exe',
     [string] $ReferenceDirectory
 )
 $ErrorActionPreference = 'Stop'
 $build = Join-Path (Split-Path -Parent $PSScriptRoot) 'build'
-$zip = Join-Path $build "KivrimKargo-Windows-x64-$Version.zip"
+if (!$Candidate -and $Version -eq '0.7.0') { $Candidate = 'rc1' }
+$suffix = if ($Candidate) { "-$Candidate" } else { '' }
+$zip = Join-Path $build "KivrimKargo-Windows-x64-$Version$suffix.zip"
 if (!$ReferenceDirectory) {
     $ReferenceDirectory = Join-Path $build 'windows'
     $archive = Join-Path $build "archive\$Version\windows"
@@ -78,14 +82,24 @@ try {
     $pack = Join-Path $bin 'KivrimKargo.pck'
     $savePath = Join-Path $roaming 'Godot\app_userdata\KIVRIM KARGO\profile.json'
     foreach ($stage in @('solve', 'reload')) {
-        Invoke-KivrimWindow "exe-$stage" $release @('--quit-after', '4',
+        $program = $release
+        $payload = $pack
+        $expected = $Version
+        if ($PreviousVersion -and $stage -eq 'solve') {
+            $prior = Join-Path $build "archive\$PreviousVersion\windows"
+            $program = Join-Path $prior 'KivrimKargo.exe'
+            $payload = Join-Path $prior 'KivrimKargo.pck'
+            $expected = $PreviousVersion
+            Write-Host "Checking a save created in $expected, loading in $Version."
+        }
+        Invoke-KivrimWindow "exe-$stage" $program @('--quit-after', '4',
             '--write-movie', (Join-Path $run "exe-$stage.png"))
         $frames = @(Get-ChildItem -LiteralPath $run -Filter "exe-$stage*.png")
         if (!$frames.Count) { throw "Missing release viewport capture during $stage." }
-        Invoke-KivrimWindow $stage $runtime @('--main-pack', $pack, '--script', $harness,
-            '--', $stage, $run, $Version)
+        Invoke-KivrimWindow $stage $runtime @('--main-pack', $payload, '--script', $harness,
+            '--', $stage, $run, $expected)
         $state = Get-Content -LiteralPath (Join-Path $run "$stage.json") -Raw | ConvertFrom-Json
-        if ($state.stage -ne $stage -or $state.version -ne $Version -or
+        if ($state.stage -ne $stage -or $state.version -ne $expected -or
                 $state.save_sha256 -ne (Get-FileHash -LiteralPath $savePath).Hash) {
             throw "Invalid evidence during $stage."
         }

@@ -1,10 +1,10 @@
 # KIVRIM KARGO
 
-Godot 4.7.2 · Faz 6 · v0.6.0 · 162 bölüm · 18 posta rotası · Türkçe ve İngilizce
+Godot 4.7.2 · Faz 7 · v0.7.0-rc1 · 162 bölüm · 18 posta rotası · Türkçe ve İngilizce
 
-Windows'ta [ZIP'i](build/KivrimKargo-Windows-x64-0.6.0.zip) bir klasöre çıkarın ve `KivrimKargo.exe` dosyasını çalıştırın. `KivrimKargo.pck` aynı klasörde kalmalı. Android için [debug APK](build/android/KivrimKargo-debug.apk) hazır. Paketler yerel `build/` klasöründedir ve Git'e eklenmez.
+Windows'ta [ZIP'i](build/KivrimKargo-Windows-x64-0.7.0-rc1.zip) bir klasöre çıkarın ve `KivrimKargo.exe` dosyasını çalıştırın. `KivrimKargo.pck` aynı klasörde kalmalı. Android için [debug APK](build/android/KivrimKargo-debug.apk) hazır. Paketler yerel `build/` klasöründedir ve Git'e eklenmez.
 
-**Yayın durumu** [Hazırlık raporu](docs/YAYIN_HAZIRLIK_RAPORU.md) teknik sonuçları ve açık engelleri gösterir. Android hedefi API 36. [AAB](build/android/KivrimKargo-0.6.0-TEST-ONLY.aab) ve [bundan üretilen APK](build/android/KivrimKargo-0.6.0-TEST-ONLY-universal.apk) yalnızca geçici test imzası taşır. Debug kurulumunu güncellemek için debug APK kullanın. iOS için kaynak ön ayarı ve macOS derleme betiği bulunuyor. Mağazaya gönderim yapılmadı.
+**RELEASE CANDIDATE PARTIAL.** [RC1 raporu](docs/RELEASE_CANDIDATE_RAPORU.md) test sonuçlarını, [mağaza kontrol listesi](docs/MAGAZA_EKSIKLERI.md) yayın öncesi eksikleri gösterir. Android hedefi API 36. [AAB](build/android/KivrimKargo-0.7.0-TEST-ONLY.aab) ve [bundan üretilen APK](build/android/KivrimKargo-0.7.0-TEST-ONLY-universal.apk) yalnızca geçici test imzası taşır. Önceki debug kurulumunu güncellemek için aynı sertifika ile imzalanmış debug APK kullanın. İmza uyuşmazlığında uygulamayı kaldırmak yerel kayıtları silebilir. [iOS CI](docs/CI_DOGRULAMA.md) hazır, gerçek macOS derlemesi bekliyor. Mağazaya gönderim yapılmadı.
 
 **Devam Et** ile sıradaki teslimatı açın. Önceki bir bulmacaya dönmek için **Posta Rotaları** ekranından rotayı ve bölüm numarasını seçin. Her rota art arda gelen dokuz bölümden oluşur. İki sayfa arasında kaydırın ya da okları kullanın. **Son rota** en son oynadığınız rotayı açar. **Sıradaki** ilerlemenizi izler. Her iki sayfadan da albüme ulaşabilirsiniz. Rota içindeki sayıların altındaki değerler en iyi hamle sayılarınızı gösterir.
 
@@ -41,7 +41,7 @@ Albümde kart numarasına dokunabilir, oklarla veya yatay kaydırmayla ilerleyeb
 
 ## Eski kayıtlar
 
-v0.6.0 kayıt şeması v5 olarak kaldı. v0.1.0 ile v0.5.0 arasındaki ilerleme aynı `user://profile.json` dosyasından okunur. Eski rekorlar ve tercihler korunur. 16 bölüm bitirdiyseniz 17. bölüm, 16 pul ve bir kart hazırdır. 54 bölüm bitirdiyseniz 55. bölüm, toplam 54 kazanılmış pul ve altı kart hazırdır. 108 bölümü tamamladıysanız 109. bölüm, 12 kart ve eski harcamalardan kalan bakiye hazırdır. 107 teslimatınız varsa 108. bölüm açık kalır. Eski dosyalarda son rota bilgisi yoksa başlangıçta son tamamlanan bölümün rotası kullanılır. Açılışta ödül dağıtımı tekrarlanmaz. Android'de mevcut kaydı tutmak için aynı imza anahtarıyla üretilmiş APK'yı eski kurulumun üzerine yükleyin.
+v0.7.0 kayıt şeması v5 olarak kaldı. v0.1.0 ile v0.6.0 arasındaki ilerleme aynı `user://profile.json` dosyasından okunur. Eski rekorlar ve tercihler korunur. 16 bölüm bitirdiyseniz 17. bölüm, 16 pul ve bir kart hazırdır. 54 bölüm bitirdiyseniz 55. bölüm, toplam 54 kazanılmış pul ve altı kart hazırdır. 108 bölümü tamamladıysanız 109. bölüm, 12 kart ve eski harcamalardan kalan bakiye hazırdır. 107 teslimatınız varsa 108. bölüm açık kalır. Eski dosyalarda son rota bilgisi yoksa başlangıçta son tamamlanan bölümün rotası kullanılır. Açılışta ödül dağıtımı tekrarlanmaz. Android'de mevcut kaydı tutmak için aynı imza anahtarıyla üretilmiş APK'yı eski kurulumun üzerine yükleyin.
 
 [Kayıt kodu](scripts/services/profile.gd) dosyanın özgün sürümüne ait alanları, bölüm sırasını ve SHA-256 özetini doğrular. v5 biçimi bir sonraki başarılı kaydetmede yazılır. Kazanılan pul ve kartlar tamamlanan bölümlerden, harcamalar ise istasyon aşamalarından ve alınan plakalardan hesaplanır. Kayıt önce geçici dosyaya yazılır ve okunarak denetlenir. Ana dosya değiştirildikten sonra `.bak` kopyası yenilenir. Ana dosya okunamazsa yedek denenir. İki kopya da geçersizse oyun boş profille açılır. Yazma hatasında yeni teslimat bellekte tutulur, başarısız istasyon ve plaka harcamaları işlenmez. **Ayarlar → Gizlilik** üzerinden yerel kayıt ve Android kimliğiyle ilgili açıklamayı açabilirsiniz.
 
@@ -68,7 +68,11 @@ Paketleme için motorun aynı sürümdeki dışa aktarma şablonları gerekiyor.
 
 Tam çekirdek testi 162 bölümü çözer. Tüm JSON özetlerini, en kısa yolları, durum geçişlerini, kazanma durumlarını ve 1.829 örnek ipucunu v0.5.0 referanslarıyla karşılaştırıp [çözüm raporunu](docs/COZUM_RAPORU.md) üretir. Referanslar [001–054](tests/fixtures/levels_v2.tsv), [055–108](tests/fixtures/levels_v3.tsv) ve [109–162](tests/fixtures/levels_v5.tsv) olarak ayrılmıştır. `--legacy` ilk 16 bölümü, `--v2` ilk 54 bölümü, `--v4` ilk 108 bölümü çalıştırır. Tam test bu regresyon kontrollerini de içerir. Çizim testi, istasyon aşamaları ve kartlardaki şekillerin renklerden bağımsız geometrisini denetler. Arayüz ve kayıt testleri geçici profiller kullanır. Bölüm JSON dosyalarında isteğe bağlı `entry` alanı yıldızdan sondan bir önceki pakete giden birim vektördür. Örneğin `[0,-1]` için yıldızın üst hücresi gerekir ve ekrandaki ok aşağı bakar.
 
-Windows'ta `.\tools\windows_smoke.ps1 -Version 0.6.0 -ReferenceDirectory .\build\windows` sıkıştırılmış paketi ayrı kullanıcı klasörleriyle test eder. Android test demeti için `python -B tools/android_aab.py --test-only` çalıştırılabilir. Test imzası her çalıştırmada değişir. Dağıtım anahtarı gerekmez. `python -B tools/ios_project.py` yalnızca ön ayarı ve ikonun biçimini denetler.
+Windows'ta `.\tools\windows_smoke.ps1 -Version 0.7.0 -ReferenceDirectory .\build\windows` sıkıştırılmış paketi ayrı kullanıcı klasörleriyle test eder. Önceki sürüm arşivi varsa `-PreviousVersion 0.6.0` ekleyerek sürümler arası kayıt geçişini sınayın. Android test demeti için `python -B tools/android_aab.py --test-only` çalıştırılabilir. Test imzası her çalıştırmada değişir. Dağıtım anahtarı gerekmez. `python -B tools/ios_project.py` yalnızca ön ayarı ve ikonun biçimini denetler.
+
+[Altı SHA-256 özeti](build/SHA256-0.7.0-rc1.txt) için `python -B tools/release_audit.py` çalıştırın. Bu karşılaştırma yerel `build/archive/0.6.0/` altındaki eski dosyaları da kullanır. [İmzalama yönergesi](docs/ANDROID_YAYIN.md) test ve yükleme anahtarlarını ayırır.
+
+[Çevrim dışı açıklama](docs/GIZLILIK_VE_IZINLER.md) ve dört yerel sayfa hazır. [Gizlilik](public/tr/privacy/index.html) · [Destek](public/tr/support/index.html) · [Privacy](public/en/privacy/index.html) · [Support](public/en/support/index.html). Playwright ve tarayıcıları olan Python ile `python -B tools/check_public.py --all` sayfaları yalnızca yerel HTTP üzerinden sınar. Pillow ile `python -B tools/check_store.py --stage` Play için sekizer telefon görüntüsünü hazırlar. `python -B tools/check_copy.py` metin alanlarını denetler.
 
 Android ölçümü için `tools/lab.ps1 -Mode benchmark` ile ayrı test APK’sı oluşturun. Ardından `python -B tools/measure.py --serial emulator-5580 --runs 3` komutunda test emülatörünüzün seri numarasını kullanın. Soğuk ve sıcak sonuçlar ayrı yazılır. Senaryoları ve komutları [performans raporunda](docs/PERFORMANS_RAPORU.md) bulabilirsiniz.
 
@@ -78,7 +82,7 @@ Android emülatöründe donanım hızlandırma tercih edilir. Doğrudan SwiftSha
 - [TR/EN metinler](docs/MAGAZA_METINLERI.md) ve [Android görselleri](docs/magaza/README.md)
 - [Gizlilik, izinler ve yaş derecelendirmesi](docs/GIZLILIK_VE_IZINLER.md)
 - [Performans raporu ve yeniden ölçüm](docs/PERFORMANS_RAPORU.md)
-- [Oyuncu test planı](docs/OYUNCU_TEST_PLANI.md)
+- [Gönüllü gözlem fişi](docs/OYUNCU_TEST_FORMU.md) ve [oyuncu test planı](docs/OYUNCU_TEST_PLANI.md)
 - [Gelir modeli kararı](docs/GELIR_MODELI_KARARI.md)
 - [Geliştirme raporu](docs/GELISTIRME_RAPORU.md)
 - [Bölüm çözümleri ve arama sonuçları](docs/COZUM_RAPORU.md)

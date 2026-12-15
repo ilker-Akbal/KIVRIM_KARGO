@@ -629,7 +629,7 @@ func _route_text(path: Array) -> String:
 
 
 func _write_report(rows: PackedStringArray) -> void:
-	var body := """# KIVRIM KARGO · v0.6.0 · Çözüm ve karar analizi
+	var body := """# KIVRIM KARGO · v0.7.0-rc1 · Çözüm ve karar analizi
 
 Godot %s ile %d/%d bölüm doğrulandı. BFS toplam %d ayrı durum inceledi.
 Her bölümden bir en kısa çözüm seçildi ve bu çözümler gerçek oyun kodunda

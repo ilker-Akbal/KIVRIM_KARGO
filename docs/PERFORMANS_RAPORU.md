@@ -1,3 +1,38 @@
+# Android performansı · Faz 7 · 0.7.0 RC1
+
+**PARTIAL · Performans kabul eşiği her turda sağlanamadı. PHYSICAL PERFORMANCE NOT TESTED.** [Faz 7 tablosu](olcum-070.tsv) 24 turu içerir. Aşağıdaki Faz 6 raporu ve yedi ayrı stres sapması tarihsel kayıt olarak korunmuştur.
+
+## 16 Aralık 2026 karşılaştırması
+
+Faz 6’daki Pixel 8 AVD, API 36 x86_64, 4 KB sayfa, WHPX, NVIDIA RTX 3050 Laptop, 4 vCPU, 4 GB, dikey ekran ve aynı ölçüm betiği kullanıldı. Kapatılıp açılan Android süreci soğuk turu, aynı sürecin devamı sıcak turu veriyor. Her senaryo için ortalama FPS en az 58 ve en yakın sıra yöntemiyle p95 en çok 20 ms olmalı. [Özet aracı](../tools/stats.py) `--tsv --targets` ile yuvarlamadan karar verir. Ekran çözünürlüğü, sahne, görsel kalite ve oyun çizim sistemi korunmuştur.
+
+Her sütun ayrı bir süreç serisidir. Soldan sağa gerçek ölçüm sırası veriliyor. Her hücre normal oyun senaryosunun ortalama FPS / p95 ms değerini gösterir. RC1 için her çözünürlükte üç soğuk ve üç sıcak tur var. Aynı oturumda arşivdeki 0.6.0 ayrıca bir soğuk ve bir sıcak turla ölçüldü. Hiçbir tur dışlanmadı.
+
+| Ekran ve tur | RC1 ilk | 0.6.0 kontrol | RC1 ikinci | RC1 üçüncü |
+|---|---:|---:|---:|---:|
+| 720×1280 soğuk | 57,26 / 30,87 | 59,88 / 19,20 | 60,01 / 19,57 | 56,60 / 22,79 |
+| 720×1280 sıcak | 54,24 / 26,79 | 59,98 / 19,89 | 59,85 / 19,33 | 55,95 / 23,73 |
+| 1080×1920 soğuk | 58,76 / 22,98 | 26,78 / 29,59 | 59,71 / 19,51 | 59,52 / 19,51 |
+| 1080×1920 sıcak | 55,47 / 23,07 | 51,80 / 39,08 | 59,97 / 19,67 | 59,72 / 19,80 |
+| 1080×2400 soğuk | 57,18 / 27,99 | 46,68 / 47,81 | 59,70 / 19,70 | 59,52 / 19,56 |
+| 1080×2400 sıcak | 58,77 / 20,29 | 60,01 / 19,64 | 59,84 / 19,63 | 59,69 / 19,53 |
+
+| Seri | Normal oyun N | Menü M | Stres B, C, D, E, F, G, J | Tek piksel K ve Q |
+|---|---:|---:|---:|---:|
+| RC1 ilk | 0/6 | 0/6 | 5/42 | 1/12 |
+| 0.6.0 kontrol | 3/6 | 0/6 | 13/42 | 6/12 |
+| RC1 ikinci | 6/6 | 0/6 | 27/42 | 12/12 |
+| RC1 üçüncü | 4/6 | 1/6 | 20/42 | 10/12 |
+| **RC1 toplam** | **10/18** | **1/18** | **52/126** | **23/36** |
+
+**Yorum.** RC1’in sekiz başarısız normal oyun turunun yedisinde K veya Q kontrolü de hedefi kaçırdı. Stres senaryolarında 18’er turdan B’de 11, C’de 10, D’de 8, E’de 6, F’de 3, G’de 7 ve J’de 7 tur geçti. Menü ölçümü en tutarsız alanlardan biri. Kontrol sürümü 1080×1920 soğuk turunda tek bir karede 7.099,71 ms bekledi. Bu uç değer karşılaştırmadan çıkarılmadı. Emülatör paylaşılan Windows ana bilgisayarında çalıştı. Diğer süreçlerin yükü sabitlenmedi. Bu sonuçlar ana bilgisayar, sürücü, emülatör ve oyun maliyetini kesin olarak ayırmaya yetmiyor.
+
+N’de medyan çizim çağrısı tüm serilerde 31. Oyun kaynakları ve motor kütüphaneleri [statik karşılaştırmada](../tools/release_audit.py) aynıydı. Koddan kaynaklanan bir gerileme belirlenemedi. **Performansın korunduğu da kesinleştirilemedi.** Çizim koduna müdahale edilmedi. Mağaza kararı öncesinde aynı koşulları yalıtılmış bir makinede ve hedef ARM donanımında tekrar ölçmek gerekiyor.
+
+**Yeniden üretim.** Ölçüm uygulaması `com.kivrimkargo.lab.benchmark` kimliğini kullanıyor. RC1 test APK’sı SHA-256 `56c64f6ccbf520ce25db5447d71cd558ee0db5e4d533bd3769ffb071c5640878`. Eski kontrol APK’sı aşağıda kayıtlı Faz 6 özetiyle doğrulandı. Yerel ham dosyalar `build/scratch/phase7/` içinde `rc1`, `base`, `repeat` ve `third` önekleriyle ayrıldı. Her kayıt için kurulu APK özeti, sürüm, boyut, işlem durumu ve senaryo olayları denetlendi. Aynı önekle mevcut ham veriyi ezmeden yeni bir önek seçin.
+
+---
+
 # Android performansı · Faz 6 · 0.6.0
 
 **Ana oynanış · PASS (Pixel 8 emülatörü), stres alt testleri · PARTIAL.** Her çözünürlükte üç bağımsız soğuk ve üç sıcak tur yapıldı. Gerçekçi oyunun 18/18 turu ayrı ayrı ortalama ≥ 58 FPS ve p95 ≤ 20 ms verdi. Menü gezinmesi, yoğun B–E ve birleşik stres serileri de 18/18. Stresin ayrı parçalarında 126 ölçümün yedisi hedefi kaçırdı. Bu sonuçlar yalnız test edilen emülatör koşullarını kapsar.
@@ -84,15 +119,15 @@ Hücreler **FPS / p95 ms / p99 ms**. × aynı satır ve senaryoda en az bir eşi
 
 **Sürücü riski.** Doğrudan SwiftShader GLES yolundaki `GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)` hatasının [boş sahne](swiftshader-bos.txt) ve [oyun](swiftshader-oyun.txt) kayıtları korunuyor. Bu seri donanım yolu ile alındı. SwiftShader ve geçici ANGLE yolu bu fazda tekrar ölçülmedi.
 
-## Tekrarlama
+## RC1 için tekrar çalıştırma
 
 Yalnız teste ayrılmış API 36 emülatöründe, JDK 17, Android SDK, Godot 4.7.2, şablonlar ve PATH içinde ADB ile çalıştırın. [Laboratuvar](../tools/lab.ps1) dışa aktarma sırasında projeyi geçici olarak değiştirir. Diğer paketlemeleri aynı anda çalıştırmayın. İlk Android tam ekran onayını ölçüm dışında kapatın. [Ölçüm](../tools/measure.py) ve [özet](../tools/stats.py) için yeni bir önek seçin.
 
 ```powershell
 .\tools\lab.ps1 -Mode benchmark
 $serial = 'emulator-5580'
-python -B tools/measure.py --serial $serial --prefix repeat --runs 3
-$files = Get-ChildItem build/scratch/phase6/repeat*.json | Select-Object -ExpandProperty FullName
-python -B tools/stats.py --tsv $files
+python -B tools/measure.py --serial $serial --prefix deneme --runs 3
+$files = Get-ChildItem build/scratch/phase7/deneme*.json | Select-Object -ExpandProperty FullName
+python -B tools/stats.py --tsv --targets $files
 python -B tools/android_probe.py --serial $serial
 ```
