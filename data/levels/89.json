@@ -1,0 +1,14 @@
+{
+  "id": 89,
+  "size": [6, 5],
+  "start": [[3, 1], [3, 2], [3, 3], [2, 3], [1, 3], [1, 2], [1, 1], [0, 1]],
+  "target": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3], [1, 4], [2, 4], [3, 4]],
+  "blocked": [[4, 4]],
+  "socket": [1, 4],
+  "limits": {"1": -1},
+  "entry": [1, 0],
+  "title_tr": "Buzul",
+  "title_en": "Glacier",
+  "tip_tr": "Sondaki iki paketi birlikte çevirirken yıldıza sağdan ulaşmayı planla.",
+  "tip_en": "As you turn the last pair together, plan to approach the star from its right."
+}

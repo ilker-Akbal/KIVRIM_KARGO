@@ -1,0 +1,13 @@
+{
+  "id": 66,
+  "size": [6, 6],
+  "start": [[2, 1], [2, 2], [3, 2], [3, 3], [2, 3], [2, 4], [1, 4], [0, 4]],
+  "target": [[2, 0], [3, 0], [2, 1], [3, 1], [3, 2], [2, 3], [3, 3], [2, 4], [3, 4]],
+  "blocked": [[5, 5]],
+  "socket": null,
+  "limits": {"6": -1},
+  "title_tr": "Köprü ayağı",
+  "title_en": "Bridge pier",
+  "tip_tr": "Son eklem yalnızca sola döner. Köprünün orta boşluğunu geçici olarak kullan.",
+  "tip_en": "The last joint turns left only. Use the gap in the middle of the bridge for a turn."
+}

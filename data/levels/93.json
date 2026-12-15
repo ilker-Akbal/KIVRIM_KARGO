@@ -1,0 +1,13 @@
+{
+  "id": 93,
+  "size": [6, 6],
+  "start": [[4, 4], [3, 4], [3, 3], [3, 2], [2, 2], [1, 2], [1, 1], [0, 1]],
+  "target": [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [5, 3], [3, 4], [4, 4], [5, 4]],
+  "blocked": [],
+  "socket": [2, 3],
+  "limits": {"2": -1},
+  "title_tr": "İki gondol",
+  "title_en": "Two gondolas",
+  "tip_tr": "Son üç paketi sola da sağa da kıvırabilirsin. İki açılış da kısa bir yol sunuyor.",
+  "tip_en": "Turn the last three parcels left or right. Both openings lead to a short route."
+}

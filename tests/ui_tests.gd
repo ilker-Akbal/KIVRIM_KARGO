@@ -32,6 +32,7 @@ func _run() -> void:
 		quit(1)
 		return
 	await _launch()
+	await _locked_menus()
 	await _controls()
 	if failures == 0:
 		await _preferences()
@@ -98,7 +99,9 @@ func _tap(key: Variant, finger := 0) -> void:
 
 
 func _controls() -> void:
-	await _tap("levels", MOUSE)
+	await _tap("routes", MOUSE)
+	_check("route_1" in ui.ink.hits and "route_2" not in ui.ink.hits, "future routes locked")
+	await _tap("route_1")
 	_check(ui.profile.unlocked == 1 and "level_02" not in ui.ink.hits, "locked choices")
 	if failures:
 		return
@@ -107,7 +110,7 @@ func _controls() -> void:
 	_send(locked, false)
 	_check(ui.page == "levels", "locked tile ignores taps")
 	await _tap("next_levels")
-	_check(ui.menus.level_page == 1 and "level_19" not in ui.ink.hits, "second page locked")
+	_check(ui.menus.route == 2 and "level_10" not in ui.ink.hits, "second page locked")
 	await _tap("prev_levels")
 	await _tap("level_01")
 	_check(ui.page == "play" and "left" not in ui.ink.hits, "choose before turning")
@@ -148,6 +151,9 @@ func _controls() -> void:
 	_check(ui.selected == -1 and not ui.suggestion.has("move") and ui.suggestion.status == "limit"
 		and ui.play_view.tip_text == ui.words.t("no_hint"), "no stale advice on search limit")
 	await _tap("back")
+	_check(ui.page == "levels", "back returns to selected route")
+	await _tap("back")
+	await _tap("back")
 
 
 func _preferences() -> void:
@@ -159,7 +165,7 @@ func _preferences() -> void:
 		await _tap(key, MOUSE)
 	_check(ui.page == "settings", "return from settings help")
 	await _launch()
-	_check(ui.words.t("play") == "Play" and not ui.sound.enabled and not ui.motion.enabled,
+	_check(ui.words.t("play") == "Continue" and not ui.sound.enabled and not ui.motion.enabled,
 		"preferences reloaded")
 	await _tap("play")
 	await _tap(0)
@@ -223,6 +229,15 @@ func _campaign() -> void:
 				ui._process(0.85)
 				await process_frame
 				_check(ui.page == "play" and ui.motion.lid() > 0, "delivery before panel")
+				_check(ui.profile.earned == id and ui.profile.balance == id, "stamp before result")
+				_check(ui.first_delivery and ui.new_card == (id%9 == 0), "card only on ninth delivery")
+				var cold := preload("res://scripts/services/profile.gd").new(_save)
+				cold.load_data()
+				_check(cold.earned == id and cold.card_unlocked(ceili(id/9.0)) == (id%9 == 0),
+					"cold load during closing animation")
+				if id == 1:
+					await _tap("skip")
+					_check(ui.page == "win" and "skip" not in ui.ink.hits, "skip entire delivery")
 			ui._process(1.0)
 			await process_frame
 			if failures:
@@ -232,21 +247,182 @@ func _campaign() -> void:
 		if failures:
 			return
 		wins += 1
-		await _tap("next" if id < Levels.COUNT else "replay")
+		_menu_bounds()
+		if id == 9:
+			await _tap("skip")
+			_check("skip" not in ui.ink.hits and ui.new_card, "card appears even when skipped")
+		if id in [9, 54, 108]:
+			await _replay_route(id)
+		if id == 18:
+			await _launch()
+			_check(ui.profile.station_unlocked(1), "close during award retains station")
+			await _tap("play")
+		elif id < Levels.COUNT:
+			var next := _point("next")
+			await _tap("next")
+			_send(next, true)
+			_send(next, false)
+			_check(ui.page == "play" and ui.game.level.id == id+1 and ui.profile.earned == id,
+				"second result touch cannot skip a level or award again")
+		else:
+			await _tap("replay")
 	_check(ui.page == "play" and ui.game.moves == 0 and not ui.game.won, "replay")
-	await _launch()
-	await _tap("levels")
-	_check(ui.profile.completed.size() == Levels.COUNT and ui.profile.best.size() == Levels.COUNT, "progress reloaded")
-	_check(ui.menus.level_page == 2 and "next_levels" not in ui.ink.hits, "final page")
-	await _tap("level_54")
-	_check(ui.game.level.id == 54 and ui.selected == -1, "final level accessible")
+	await _world()
+
+
+func _swipe(start: Vector2, delta: Vector2, finish_at_start := false) -> void:
+	_send(start, true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 0
+	drag.position = ui.get_global_transform_with_canvas() * (start + delta)
+	root.push_input(drag, true)
+	_send(start if finish_at_start else start + delta, false)
+	await process_frame
+
+
+func _menu_bounds() -> void:
+	var screen := Rect2(Vector2.ZERO, ui.size)
+	var ids: Array = ui.ink.hits.keys()
+	for j in ids.size():
+		var r: Rect2 = ui.ink.hits[ids[j]]
+		var key: String = ui.page + "/" + ids[j]
+		_check(screen.encloses(r) and minf(r.size.x, r.size.y) >= 80, key + " fits, target >=40 at 360")
+		for k in j:
+			_check(not r.intersects(ui.ink.hits[ids[k]]), key + " separate from " + ids[k])
+
+
+func _locked_menus() -> void:
+	await _swipe(_point("play"), Vector2(0, 85), true)
+	_check(ui.page == "home", "dragging back to button still cancels")
+	await _tap("stations")
+	_check(ui.menus.station == 1 and "upgrade_1_1" not in ui.ink.hits, "station initially locked")
+	await _swipe(Vector2(460, 388), Vector2(-210, 41))
+	_check(ui.menus.station == 2, "swipe to second station")
+	ui._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await process_frame
+	_check(ui.page == "home", "mobile back from stations")
+	await _tap("album")
+	await _tap("card_12")
+	_check(ui.menus.card == 12 and not ui.profile.card_unlocked(12), "locked card selectable")
+	await _swipe(Vector2(211, 388), Vector2(265, -20))
+	_check(ui.menus.card == 11, "backward album swipe")
 	await _tap("back")
-	await _tap("levels")
+
+
+func _replay_route(id: int) -> void:
+	await _tap("replay")
+	var solution := Solver.solve(ui.game.level)
+	for step in solution.path:
+		await _tap(step.x)
+		await _tap("left" if step.y == -1 else "right")
+		ui._process(2)
+		await process_frame
+	_check(ui.page == "win" and not ui.first_delivery and not ui.new_card, "no repeat stamp or card")
+	_check(ui.profile.earned == id and ui.profile.balance == id, "replay kept balance")
+	_check("skip" not in ui.ink.hits, "no repeat award animation")
+
+
+func _world() -> void:
+	await _launch()
+	_check(ui.profile.completed.size() == Levels.COUNT and ui.profile.best.size() == Levels.COUNT, "progress reloaded")
+	await _tap("routes")
+	await _tap("route_12")
+	_check(ui.menus.route == 12 and "next_levels" not in ui.ink.hits, "final page")
+	await _tap("level_108")
+	_check(ui.game.level.id == 108 and ui.selected == -1, "final level accessible")
+	await _tap("back")
+	_check(ui.page == "levels" and ui.menus.route == 12, "play remembers its page")
+	await _tap("back")
+	await _tap("route_6")
+	await _tap("level_54")
+	_check(ui.game.level.id == 54 and ui.selected == -1, "v2 finale accessible")
+	await _tap("back")
 	await _tap("prev_levels")
-	_check("level_19" in ui.ink.hits and "level_36" in ui.ink.hits, "middle page")
-	await _tap("prev_levels")
+	_check("level_37" in ui.ink.hits and "level_45" in ui.ink.hits, "middle page")
+	await _swipe(_point("level_37"), Vector2(-121, 0))
+	_check(ui.menus.route == 6 and ui.page == "levels", "swipe instead of level selection")
+	await _tap("back")
+	await _tap("route_2")
 	await _tap("level_16")
 	_check(ui.game.level.id == 16 and ui.selected == -1, "legacy finale accessible")
+	await _tap("back")
+	await _tap("back")
+	await _tap("back")
+	for lang in ["tr", "en"]:
+		await _tap("settings")
+		await _tap(lang)
+		if lang == "en":
+			await _tap("animations")
+		await _tap("back")
+		for dimensions in SIZES:
+			main.size = dimensions
+			await process_frame
+			_menu_bounds()
+			await _tap("routes")
+			_menu_bounds()
+			for route in range(1, 13):
+				await _tap("route_%d" % route)
+				_menu_bounds()
+				for j in 9:
+					_check("level_%02d" % ((route-1)*9+j+1) in ui.ink.hits, "nine levels per route")
+				await _tap("back")
+			await _tap("album")
+			_check(ui.menus.card == 12, "show most recent card")
+			for card in range(1, 13):
+				await _tap("card_%d" % card)
+				_check(ui.menus.card == card and ui.profile.card_unlocked(card), "revisit album")
+				_menu_bounds()
+			await _tap("prev_album")
+			await _tap("next_album")
+			await _tap("back")
+			await _tap("stations")
+			for station in range(1, 7):
+				_check(ui.menus.station == station, "station navigation")
+				_menu_bounds()
+				if station < 6:
+					await _tap("next_stations")
+			await _tap("prev_stations")
+			await _tap("back")
+	await _purchases()
+
+
+func _purchases() -> void:
+	# First station without motion. Remaining stations with motion and guarded input.
+	var total := 108
+	var old_scores: Dictionary = ui.profile.best.duplicate()
+	for station in range(1, 7):
+		if station == 2:
+			await _tap("settings")
+			await _tap("animations")
+			await _tap("back")
+		await _tap("stations")
+		_check(ui.menus.station == station, "open first unfinished station")
+		for stage in range(1, 4):
+			var key := "upgrade_%d_%d" % [station, stage]
+			var at := _point(key)
+			await _swipe(at, Vector2(0, -175))
+			_check(ui.profile.balance == total, "no upgrade on drag")
+			await _tap(key)
+			total -= stage*3
+			_send(at, true)
+			_send(at, false)
+			ui._activate(key)
+			_check(ui.profile.stages[station-1] == stage and ui.profile.balance == total,
+				"charged exactly once despite rapid taps")
+			ui._process(0.25)
+			await process_frame
+			_send(at, true)
+			_send(at, false)
+			_check(ui.profile.balance == total, "upgrade still guarded at 250 ms")
+			ui._process(0.6)
+			await process_frame
+			ui._activate(key)
+			_check(ui.profile.balance == total, "stale upgrade ignored")
+			_menu_bounds()
+		await _launch()
+		_check(ui.profile.balance == total and ui.profile.stages[station-1] == 3, "stage persisted")
+	_check(total == 0 and ui.profile.spent == 108 and ui.profile.earned == 108, "all cosmetics affordable")
+	_check(ui.profile.best == old_scores and ui.profile.unlocked == 108, "no gameplay effects")
 
 
 func _wrong_entry() -> void:

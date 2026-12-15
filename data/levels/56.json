@@ -1,0 +1,13 @@
+{
+  "id": 56,
+  "size": [6, 5],
+  "start": [[4, 3], [4, 2], [3, 2], [2, 2], [1, 2], [1, 3], [2, 3]],
+  "target": [[2, 1], [3, 1], [2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [3, 4], [4, 4]],
+  "blocked": [],
+  "socket": [2, 1],
+  "limits": {"3": -1},
+  "title_tr": "Sepet sapı",
+  "title_en": "Basket handle",
+  "tip_tr": "Uca en yakın iki eklemi incele. İkisinden de eşit uzunlukta bir yol açılıyor.",
+  "tip_en": "Check the last two joints. Either can start a shortest path to the star."
+}

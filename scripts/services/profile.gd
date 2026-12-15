@@ -2,10 +2,15 @@ extends RefCounted
 ## Local settings and sequential campaign progress. No scene or autoload dependency.
 
 const Levels = preload("res://scripts/core/levels.gd")
-const VERSION := 2
-const LEGACY_LEVEL_COUNT := 16
+const VERSION := 3
+const OLD_CAPS := {1: 16, 2: 54}
 const LEVEL_COUNT := Levels.COUNT
 const MAX_BYTES := 16384
+const ROUTE_SIZE := 9
+const ROUTE_COUNT := 12
+const STATION_COUNT := 6
+const COSTS := [3, 6, 9]
+const EMPTY_STAGES := [0, 0, 0, 0, 0, 0]
 
 var language := "tr"
 var sound := true
@@ -13,6 +18,16 @@ var animations := true
 var unlocked := 1
 var completed: Array[int] = []
 var best: Dictionary = {}
+var stages: Array[int] = [0, 0, 0, 0, 0, 0]
+
+# The campaign is a validated consecutive list of unique wins. Stamps, routes
+# and cards never need separate claim flags, even when loading older records.
+var earned: int:
+	get: return completed.size()
+var spent: int:
+	get: return _cost(stages)
+var balance: int:
+	get: return maxi(0, earned - spent)
 
 var _path: String
 
@@ -31,10 +46,43 @@ func load_data() -> void:
 	unlocked = data.get("unlocked", 1)
 	completed.assign(data.get("completed", []))
 	best = data.get("best", {})
+	stages.assign(data.get("stages", EMPTY_STAGES))
+
+
+func route_unlocked(route: int) -> bool:
+	return route >= 1 and route <= ROUTE_COUNT and unlocked > (route - 1) * ROUTE_SIZE
+
+
+func route_progress(route: int) -> int:
+	if route < 1 or route > ROUTE_COUNT:
+		return 0
+	return clampi(earned - (route - 1) * ROUTE_SIZE, 0, ROUTE_SIZE)
+
+
+func card_unlocked(route: int) -> bool:
+	return route_progress(route) == ROUTE_SIZE
+
+
+func station_unlocked(station: int) -> bool:
+	return station >= 1 and station <= STATION_COUNT and card_unlocked(station * 2)
+
+
+func upgrade(station: int, expected_stage: int) -> bool:
+	# A repeated tap specifies the same target stage and cannot buy the next one.
+	if expected_stage < 1 or expected_stage > COSTS.size() or balance < COSTS[expected_stage - 1]:
+		return false
+	if not station_unlocked(station) or stages[station - 1] + 1 != expected_stage:
+		return false
+	var pending := stages.duplicate()
+	pending[station - 1] = expected_stage
+	if not _save_with(pending):
+		return false
+	stages = pending
+	return true
 
 
 func complete(id: int, moves: int) -> bool:
-	if id < 1 or id > unlocked or moves < 1:
+	if id < 1 or id > unlocked or moves < 1 or moves > 2147483647:
 		return false
 	if not completed.has(id):
 		completed.append(id)
@@ -45,10 +93,14 @@ func complete(id: int, moves: int) -> bool:
 
 
 func save() -> bool:
+	return _save_with(stages)
+
+
+func _save_with(pending: Array[int]) -> bool:
 	var data := _normalize({
 		"version": VERSION, "language": language, "sound": sound,
 		"animations": animations, "unlocked": unlocked,
-		"completed": completed, "best": best,
+		"completed": completed, "best": best, "stages": pending,
 	})
 	if data.is_empty():
 		return false
@@ -91,13 +143,22 @@ static func _read(path: String) -> Dictionary:
 		return {}
 	if JSON.stringify(data).sha256_text() != parser.data.checksum:
 		return {}
-	# Verify the original v1 record before lifting the campaign cap. Both a
-	# pending and a completed level 16 had unlocked=16. Only the latter gets 17.
+	# Verify the old checksum and cap first. Pending and completed campaigns
+	# used the same final unlocked ID. Only winners gain the next level.
 	# Migrate in memory, leaving the file intact until the next explicit save.
-	if data.version == 1:
+	if data.version < VERSION:
 		data.unlocked = mini(LEVEL_COUNT, data.completed.size() + 1)
+		data.stages = EMPTY_STAGES
 		data.version = VERSION
 	return data
+
+
+static func _cost(purchases: Array[int]) -> int:
+	var total := 0
+	for stage in purchases:
+		for step in mini(stage, COSTS.size()):
+			total += COSTS[step]
+	return total
 
 
 static func _integer(value: Variant, low: int, high: int) -> bool:
@@ -115,7 +176,7 @@ static func _normalize(raw: Variant) -> Dictionary:
 	if raw.get("completed") is not Array or raw.get("best") is not Dictionary:
 		return {}
 	var version := int(raw.version)
-	var cap := LEGACY_LEVEL_COUNT if version == 1 else LEVEL_COUNT
+	var cap: int = OLD_CAPS.get(version, LEVEL_COUNT)
 	var count: int = raw.completed.size()
 	if count > cap or count != raw.best.size():
 		return {}
@@ -130,8 +191,23 @@ static func _normalize(raw: Variant) -> Dictionary:
 			return {}
 		wins.append(id)
 		scores[str(id)] = int(score)
-	return {
+	var data := {
 		"version": version, "language": raw.language, "sound": raw.sound,
 		"animations": raw.animations, "unlocked": next,
 		"completed": wins, "best": scores,
 	}
+	if version == VERSION:
+		if raw.get("stages") is not Array or raw.stages.size() != STATION_COUNT:
+			return {}
+		var purchases: Array[int] = []
+		for index in STATION_COUNT:
+			var stage: Variant = raw.stages[index]
+			if not _integer(stage, 0, COSTS.size()):
+				return {}
+			if stage > 0 and count < (index + 1) * 2 * ROUTE_SIZE:
+				return {}
+			purchases.append(int(stage))
+		if _cost(purchases) > count:
+			return {}
+		data.stages = purchases
+	return data

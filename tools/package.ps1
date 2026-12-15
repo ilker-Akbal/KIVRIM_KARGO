@@ -30,11 +30,11 @@ New-Item -Path (Join-Path $build '.gdignore') -ItemType File -Force | Out-Null
 if ($Target -ne 'Android') {
     $exe = Join-Path $windows 'KivrimKargo.exe'
     $pck = Join-Path $windows 'KivrimKargo.pck'
-    $zip = Join-Path $build 'KivrimKargo-Windows-x64-0.2.0.zip'
+    $zip = Join-Path $build 'KivrimKargo-Windows-x64-0.3.0.zip'
     Invoke-KivrimExport '--export-release' 'Windows Desktop' $exe
     # Check the actual converted scenes and JSON inside the PCK before shipping.
     Write-Host 'Testing the exported Windows PCK...'
-    & $Godot --headless --main-pack $pck -s (Join-Path $root 'tests\ui_tests.gd')
+    & $Godot --headless --fixed-fps 60 --main-pack $pck -s (Join-Path $root 'tests\ui_tests.gd')
     if ($LASTEXITCODE -ne 0) { throw 'Windows PCK validation failed.' }
     $files = @($exe, $pck)
     foreach ($name in $licenses) {

@@ -1,0 +1,14 @@
+{
+  "id": 102,
+  "size": [6, 6],
+  "start": [[3, 2], [3, 3], [2, 3], [2, 2], [2, 1], [3, 1], [4, 1], [4, 0]],
+  "target": [[2, 1], [1, 2], [2, 2], [3, 2], [0, 3], [1, 3], [2, 3], [3, 3], [0, 4], [1, 4], [2, 4], [1, 5]],
+  "blocked": [[0, 1]],
+  "socket": [0, 4],
+  "limits": {"5": -1},
+  "entry": [0, -1],
+  "title_tr": "Gece nöbeti",
+  "title_en": "Night watch",
+  "tip_tr": "Altı dönüş mümkün. Sondan ikinci eklemi kullanırsan yıldızın üstüne yer açabilirsin.",
+  "tip_en": "Six turns are open. Try the second joint from the tip to clear space above the star."
+}

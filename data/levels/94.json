@@ -1,0 +1,14 @@
+{
+  "id": 94,
+  "size": [5, 6],
+  "start": [[3, 4], [4, 4], [4, 3], [4, 2], [3, 2], [2, 2], [1, 2], [1, 3]],
+  "target": [[0, 2], [1, 2], [2, 2], [3, 2], [0, 3], [1, 3], [2, 3], [0, 4], [1, 4], [2, 4], [3, 4], [2, 5]],
+  "blocked": [[2, 0]],
+  "socket": [0, 4],
+  "limits": {"2": 1},
+  "entry": [0, -1],
+  "title_tr": "Yüksekte",
+  "title_en": "High above",
+  "tip_tr": "Son iki paketi birlikte çevir. Yıldıza üstten inebilmek için önce yer aç.",
+  "tip_en": "Swing the last pair together. Make room to reach the star from above."
+}

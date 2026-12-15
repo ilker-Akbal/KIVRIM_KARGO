@@ -1,0 +1,13 @@
+{
+  "id": 99,
+  "size": [6, 6],
+  "start": [[2, 3], [3, 3], [4, 3], [5, 3], [5, 2], [4, 2], [4, 1], [4, 0]],
+  "target": [[1, 2], [2, 2], [0, 3], [1, 3], [2, 3], [0, 4], [1, 4], [0, 5], [1, 5]],
+  "blocked": [],
+  "socket": [1, 5],
+  "limits": {"2": -1},
+  "title_tr": "Vadi çıkışı",
+  "title_en": "Valley exit",
+  "tip_tr": "Sabit pakete yakın bir dönüş de uçtaki dönüş de kısa bir yol açabilir.",
+  "tip_en": "A turn near the fixed parcel and one at the tip can lead to equally short solutions."
+}

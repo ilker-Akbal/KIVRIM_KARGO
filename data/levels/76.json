@@ -1,0 +1,14 @@
+{
+  "id": 76,
+  "size": [6, 6],
+  "start": [[2, 2], [3, 2], [4, 2], [4, 3], [3, 3], [3, 4], [4, 4], [5, 4]],
+  "target": [[4, 1], [5, 1], [2, 2], [3, 2], [4, 2], [5, 2], [2, 3], [3, 3], [5, 3], [3, 4], [4, 4], [5, 4]],
+  "blocked": [[3, 1], [0, 3]],
+  "socket": [5, 2],
+  "limits": {},
+  "entry": [0, 1],
+  "title_tr": "Un çuvalı",
+  "title_en": "Flour sack",
+  "tip_tr": "Yıldızın hemen altına bir paket inmeli. Son üç pakete birlikte yer açmayı dene.",
+  "tip_en": "A parcel must land directly below the star. Try making room for the last three."
+}

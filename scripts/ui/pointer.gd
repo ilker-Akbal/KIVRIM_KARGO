@@ -5,14 +5,24 @@ const MOUSE := -1
 const IDLE := -2
 var owner := IDLE
 var pressed := ""
+var origin := Vector2.ZERO
+var dragged := false
 
 
 func cancel() -> void:
 	owner = IDLE
 	pressed = ""
+	dragged = false
 
 
-func handle(event: InputEvent, hit: String) -> String:
+func track(event: InputEvent, at: Vector2) -> void:
+	var id: int = event.index if event is InputEventScreenDrag else MOUSE
+	if owner == id and at.distance_to(origin) > 24:
+		dragged = true
+		pressed = ""
+
+
+func handle(event: InputEvent, hit: String, at: Vector2) -> String:
 	var id := MOUSE
 	if event is InputEventScreenTouch:
 		id = event.index
@@ -26,9 +36,15 @@ func handle(event: InputEvent, hit: String) -> String:
 		if owner == IDLE:
 			owner = id
 			pressed = hit
+			origin = at
 		return ""
 	if owner != id:
 		return ""
-	var action := pressed if hit == pressed else ""
+	var offset := at - origin
+	var action := ""
+	if not dragged and offset.length() <= 24 and hit == pressed:
+		action = pressed
+	elif absf(offset.x) > maxf(90, absf(offset.y) * 1.6):
+		action = "swipe_next" if offset.x < 0 else "swipe_prev"
 	cancel()
 	return action

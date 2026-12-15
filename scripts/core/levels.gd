@@ -3,7 +3,7 @@ extends RefCounted
 
 const Geometry = preload("res://scripts/core/geometry.gd")
 const Rules = preload("res://scripts/core/rules.gd")
-const COUNT := 54
+const COUNT := 108
 
 
 static func load_level(id: int) -> Dictionary:

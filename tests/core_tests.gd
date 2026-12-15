@@ -8,6 +8,7 @@ const Levels = preload("res://scripts/core/levels.gd")
 const Solver = preload("res://scripts/core/solver.gd")
 const Quality = preload("res://tests/quality.gd")
 const REPORT := "res://docs/COZUM_RAPORU.md"
+const BASELINE := "res://tests/fixtures/levels_v2.tsv"
 # v0.1.0 reference values for minimum moves, visited states, shortest paths and finals.
 const LEGACY := [
 	[1,10,1,2], [2,10,2,1], [2,27,2,4], [3,33,4,1], [3,51,2,4], [3,47,1,4],
@@ -27,14 +28,18 @@ var _quality := Quality.new()
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	var expected := LEGACY.size() if "--legacy" in args else Levels.COUNT
+	var expected := Levels.COUNT
+	if "--legacy" in args:
+		expected = LEGACY.size()
+	elif "--v2" in args:
+		expected = Quality.BASE
 	_test_geometry()
 	_test_game()
 	_test_data()
 	_test_search()
 	_test_delivery()
 	if "--unit" not in args:
-		_test_campaign()
+		_test_campaign(expected)
 		_check(_verified == expected, "all expected levels completed")
 	print("Core: %d checks, %d failures. Replays: %d/%d, %d moves, %d states, %d previews." % [
 		_checks, _failures, _verified, expected, _turns, _states, _previews
@@ -186,6 +191,10 @@ func _test_search() -> void:
 		"mirrored optimal sequences in 02 and 03")
 	_check(Quality._graph_key(simple.graph, 1) != Quality._graph_key(longer.graph, -1),
 		"distinguish other legal choices")
+	var a := Quality._optimal_edges(simple.graph)
+	var b := Quality._optimal_edges(longer.graph)
+	_check(Quality._intersects(a, b, -1), "match common route by reflection")
+	_check(not Quality._intersects(a, b, 1), "distinguish unreflected routes")
 
 
 func _test_delivery() -> void:
@@ -210,15 +219,53 @@ func _test_delivery() -> void:
 		_check(not Rules.delivery_ok(level, [level.socket - direction, level.socket]), "reverse link")
 
 
-func _test_campaign() -> void:
+## Locked v0.2.0 fixture from commit 18272c3. Each row includes the metrics
+## and sample route from its solution report, normalized JSON hash, exact
+## action graph with board coordinates, and the previous live hint outputs.
+func _baseline() -> Dictionary:
+	var reference := {}
+	var file := FileAccess.open(BASELINE, FileAccess.READ)
+	if file == null:
+		return reference
+	file.get_line()
+	while file.get_position() < file.get_length():
+		var row := file.get_csv_line("\t")
+		if row.size() == 11:
+			reference[int(row[0])] = row
+	file.close()
+	return reference
+
+
+func _v2(level: Dictionary, result: Dictionary, hints: String, reference: Dictionary) -> void:
+	var label := "v0.2.0 %03d " % level.id
+	var row: PackedStringArray = reference.get(level.id, PackedStringArray())
+	_check(row.size() == 11, label + "baseline present")
+	if row.size() != 11:
+		return
+	var source := FileAccess.get_file_as_string("res://data/levels/%02d.json" % level.id)
+	_check(source.replace("\r\n", "\n").sha256_text() == row[8], label + "level JSON")
+	var metrics := [result.path.size(), result.explored, result.shortest_paths,
+		result.shortest_finals, result.finals, result.silhouettes]
+	for j in metrics.size():
+		_check(metrics[j] == int(row[j + 1]), label + "BFS column %d" % (j + 1))
+	_check(_route_text(result.path) == row[7], label + "recorded optimal route")
+	var cells := PackedStringArray()
+	for node in result.graph:
+		cells.append(str(node.cells))
+	var graph := Quality._graph_key(result.graph, 1) + "\n".join(cells)
+	_check(graph.sha256_text() == row[9], label + "identical transitions, states and goals")
+	_check(hints == row[10], label + "identical hints including ties")
+
+
+func _test_campaign(count: int) -> void:
 	var rows := PackedStringArray()
 	var layouts := {}
-	for id in range(1, Levels.COUNT + 1):
-		if "--legacy" in OS.get_cmdline_user_args() and id > LEGACY.size():
-			break
+	var baseline := _baseline()
+	_check(baseline.size() == Quality.BASE, "complete v0.2.0 baseline")
+	for id in range(1, count + 1):
 		var before := _failures
 		var level := Levels.load_level(id)
-		var name := "%02d" % id
+		var name := "%03d" % id
 		_check(not level.is_empty(), name + " definition")
 		if level.is_empty():
 			continue
@@ -236,7 +283,9 @@ func _test_campaign() -> void:
 			_check(level.entry == Vector2i.ZERO and metrics == LEGACY[id - 1], name + " v0.1.0 regression")
 		_check(result.graph[0].distance == result.path.size(), name + " exact reverse distance")
 		_check(_exact_costs(level, result.graph), name + " costs at every reachable state")
-		_test_hints(level, result)
+		var hints := _test_hints(level, result)
+		if id <= Quality.BASE:
+			_v2(level, result, hints, baseline)
 		var seen := {}
 		_walk(game, seen)
 		_check(result.explored == seen.size(), name + " DFS/BFS state count")
@@ -251,7 +300,17 @@ func _test_campaign() -> void:
 		geometry.limits = {}
 		var pure := _layout_key(geometry)
 		geometry.blocked = []
-		_quality.record(level, result, pure, _layout_key(geometry))
+		var frame := _layout_key(geometry)
+		geometry.start = []
+		geometry.socket = level.socket
+		geometry.entry = level.entry
+		_quality.record(level, result, pure, frame, _layout_key(geometry))
+		if id == 108:
+			_check(_quality.final_path.size() == result.path.size()
+				and _quality.final_path[0].x != result.path[0].x
+				and Solver.replay(level, _quality.final_path), "alternative final delivery")
+			if before != _failures:
+				continue
 		_verified += 1
 		_turns += result.path.size()
 		_states += result.explored
@@ -265,13 +324,20 @@ func _test_campaign() -> void:
 	print("Distinct graphs: %d, optimal sets: %d. New choices: %d, independent: %d, first: %d, dependencies: %d." % [
 		_quality.graphs.size(), _quality.optimal.size(), _quality.choice_count,
 		_quality.independent_count, _quality.first_count, _quality.order_count])
-	if _verified == Levels.COUNT and _failures == 0:
-		_check(_quality.graphs.size() == Levels.COUNT, "distinct labelled action graphs")
+	print("New deceptive openings: %d. Directed goals: %d." % [
+		_quality.temptations.size(), _quality.directed])
+	if _verified == count and count >= Quality.BASE and _failures == 0:
+		_check(_quality.graphs.size() == count, "distinct labelled action graphs")
 		_check(_quality.unique_new_chains(), "distinct new bend patterns under rotation and reflection")
-		_check(_quality.first_count == 38 and _quality.order_count == 38, "opening and order decisions")
+		_check(_quality.v2_first == 38 and _quality.v2_order == 38, "v2 opening and order decisions")
 		_check(_quality.directed_shorter == _quality.directed and _quality.directed > 0, "entry changes the optimum")
-		_check(_quality.choice_count >= 15, "different-joint counterfactuals")
+		_check(_quality.v2_choices >= 15, "v2 different-joint counterfactuals")
+		_check(_quality.v2_misleading == 23, "v2 misleading openings")
 		_check(_quality.risk_ok and _quality.risks.size() == 3, "risk measurements")
+	if _verified == Levels.COUNT and _failures == 0:
+		_check(_quality.choice_count >= 25, "25 new different-joint counterfactuals")
+		_check(_quality.temptations.size() >= 12, "12 new misleading openings")
+		_check(_quality.routes.size() == 6, "new route metrics")
 	if _verified == Levels.COUNT and _failures == 0:
 		_write_report(rows)
 
@@ -322,8 +388,9 @@ func _layout_key(level: Dictionary) -> String:
 
 ## Sample every first choice, including detours, plus every step of the replay.
 ## Compare each forward hint to an independent reverse distance from all goals.
-func _test_hints(level: Dictionary, result: Dictionary) -> void:
+func _test_hints(level: Dictionary, result: Dictionary) -> String:
 	var graph: Array = result.graph
+	var outputs := PackedStringArray()
 	var index := 0
 	var sample: Array = graph[0].next.values()
 	sample.append(index)
@@ -338,12 +405,16 @@ func _test_hints(level: Dictionary, result: Dictionary) -> void:
 		_check(state.cells == original, "hint never moves parcels")
 		if state.distance == 0:
 			_check(hint == {"status": "won"}, "no automatic win move")
+			outputs.append("0")
 			continue
 		_check(hint.status == "solved" and state.next.has(hint.get("move")), "valid live hint")
 		if hint.status == "solved" and state.next.has(hint.move):
 			var next: int = state.next[hint.move]
 			_check(graph[next].distance == state.distance - 1, "hint reduces exact distance")
+			outputs.append(str((hint.move.x + 1) * hint.move.y))
 			_hints += 1
+	# One-based positive joints turn right, negative joints turn left.
+	return ",".join(outputs)
 
 
 ## Enumerate independently through Game, including invalid requests and undo.
@@ -397,21 +468,26 @@ func _route_text(path: Array) -> String:
 
 
 func _write_report(rows: PackedStringArray) -> void:
-	var file := FileAccess.open(REPORT, FileAccess.WRITE)
-	_check(file != null, "open report")
-	if file == null:
-		return
-	file.store_string("""# KIVRIM KARGO · v0.2.0 · Çözüm ve karar analizi
+	var body := """# KIVRIM KARGO · v0.3.0 · Çözüm ve karar analizi
 
 Godot %s ile %d/%d bölüm doğrulandı. BFS toplam %d ayrı durum inceledi.
-En kısa yollar gerçek oyun kodunda %d hamlede yeniden oynandı. Başlangıçtan
+Her bölümden bir en kısa çözüm seçildi ve bu çözümler gerçek oyun kodunda
+toplam %d hamlede yeniden oynandı. Başlangıçtan
 erişilen tüm durumlarda %d yön ve eklem seçiminin önizlemesi, hamle sonucu
 ve geri alma davranışı denetlendi. Dönüş ve yansımalar hesaba katıldığında
-aynı düzeni tekrarlayan bölüm bulunmadı. İlk 16 bölümün en kısa yol uzunluğu,
-durum sayısı, en kısa yol sayısı ve son düzen sayısı v0.1.0 değerleriyle aynı.
+aynı düzeni tekrarlayan bölüm bulunmadı.
+
+**İlk 54 bölüm korundu.** `18272c3` sürümündeki JSON dosyalarının satır sonları
+eşitlendikten sonra alınan özetleri, altı BFS ölçümü, örnek çözüm dizileri,
+tüm erişilebilir konumlar, geçerli hamleler ve kazanma durumları aynı kaldı.
+İlk 16 bölümün v0.1.0 ölçümleri de doğrulandı. Referans veriler
+[`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv) dosyasında.
+
 İpuçları başlangıçta, her geçerli ilk hamleden sonra ve örnek yolların
 devamında sınandı. Önerilen %d hamlenin her biri kalan en az hamle sayısını
-bir azalttı.
+bir azalttı. İlk 54 bölümdeki 488 öneri önceki sürümle aynı.
+
+## Bölümlere göre çözümler
 
 | Bölüm | En az hamle | Durum | En kısa yol sayısı | En az hamlede son düzen | Tüm son düzenler | Şekil | Örnek çözüm |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -437,5 +513,11 @@ Raporu yeniden üretmek için proje kökünde şu komutu çalıştırın.
 Godot_v4.7.2-stable_win64_console.exe --headless --path . -s res://tests/core_tests.gd
 ```
 """ % [Engine.get_version_info().string, _verified, Levels.COUNT, _states, _turns,
-		_previews, _hints, "\n".join(rows), _quality.report()])
+		_previews, _hints, "\n".join(rows), _quality.report()]
+	var file := FileAccess.open(REPORT, FileAccess.WRITE)
+	_check(file != null, "open report")
+	if file == null:
+		return
+	file.store_string(body)
 	file.close()
+	_check(FileAccess.get_file_as_string(REPORT) == body, "complete report")

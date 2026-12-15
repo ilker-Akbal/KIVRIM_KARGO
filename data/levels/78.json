@@ -1,0 +1,14 @@
+{
+  "id": 78,
+  "size": [5, 6],
+  "start": [[1, 4], [1, 3], [2, 3], [3, 3], [4, 3], [4, 4], [4, 5], [3, 5]],
+  "target": [[2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [4, 3], [1, 4], [3, 4]],
+  "blocked": [[2, 4]],
+  "socket": [3, 1],
+  "limits": {},
+  "entry": [0, 1],
+  "title_tr": "Küçük çark",
+  "title_en": "Small cog",
+  "tip_tr": "İlk üç eklem sola dönebiliyor. Ucu da serbest bırakan dönüşü ara.",
+  "tip_en": "All three joints nearest the fixed parcel can turn left. Which frees the tip?"
+}

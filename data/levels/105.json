@@ -1,0 +1,14 @@
+{
+  "id": 105,
+  "size": [6, 5],
+  "start": [[2, 1], [3, 1], [4, 1], [4, 2], [3, 2], [2, 2], [1, 2], [0, 2]],
+  "target": [[2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [2, 4], [3, 4], [4, 4]],
+  "blocked": [[5, 3]],
+  "socket": [4, 4],
+  "limits": {"4": 1},
+  "entry": [0, -1],
+  "title_tr": "Ay ışığı",
+  "title_en": "Moonlight",
+  "tip_tr": "İlk hamlede sekiz paket de sığabilir. Yıldızın üstündeki hücreye dikkat et.",
+  "tip_en": "One turn can fit all eight. Keep an eye on the cell above the star."
+}

@@ -1,0 +1,13 @@
+{
+  "id": 67,
+  "size": [5, 6],
+  "start": [[3, 1], [2, 1], [1, 1], [1, 2], [1, 3], [1, 4], [2, 4]],
+  "target": [[2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [1, 4], [2, 4]],
+  "blocked": [[2, 0]],
+  "socket": null,
+  "limits": {"1": 1},
+  "title_tr": "Asma halat",
+  "title_en": "Suspension cable",
+  "tip_tr": "Altı paket içeride. Önce ucu kıvır, sonra ortadaki paketlere yer aç.",
+  "tip_en": "Six parcels are inside. Bend the tip first, then make room for the middle."
+}

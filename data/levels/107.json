@@ -1,0 +1,14 @@
+{
+  "id": 107,
+  "size": [6, 6],
+  "start": [[2, 3], [2, 2], [1, 2], [0, 2], [0, 1], [1, 1], [2, 1], [2, 0]],
+  "target": [[2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [4, 2], [5, 2], [2, 3], [3, 3], [4, 3], [2, 4], [3, 4]],
+  "blocked": [[5, 4]],
+  "socket": [5, 1],
+  "limits": {"5": -1},
+  "entry": [0, 1],
+  "title_tr": "Son durak",
+  "title_en": "Last stop",
+  "tip_tr": "Uzun kolu veya işaretli eklemi seçerek başlayabilirsin. Yıldıza alttan bağlan.",
+  "tip_en": "Start with the long arm or the marked joint. Link the last parcel from below."
+}

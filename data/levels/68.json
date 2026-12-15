@@ -1,0 +1,13 @@
+{
+  "id": 68,
+  "size": [6, 5],
+  "start": [[4, 1], [4, 0], [3, 0], [3, 1], [2, 1], [2, 2], [2, 3], [1, 3]],
+  "target": [[2, 1], [3, 1], [4, 1], [2, 2], [4, 2], [5, 2], [2, 3], [3, 3], [4, 3], [5, 3]],
+  "blocked": [[5, 1], [1, 2]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Çelik kapı",
+  "title_en": "Steel gate",
+  "tip_tr": "Son üç paketi birlikte döndür. Hangi eklemler artık rahatça hareket ediyor?",
+  "tip_en": "Turn the last three parcels together. Which joints now have room to turn?"
+}

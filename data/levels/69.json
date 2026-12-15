@@ -1,0 +1,13 @@
+{
+  "id": 69,
+  "size": [5, 6],
+  "start": [[3, 1], [3, 2], [3, 3], [2, 3], [2, 4], [1, 4], [1, 3], [1, 2]],
+  "target": [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [2, 2]],
+  "blocked": [[2, 5]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Kısa kiriş",
+  "title_en": "Short beam",
+  "tip_tr": "Uzun kolu döndürmek yedi paketi içeri alır. Küçük kıvrımın açtığı alanı da incele.",
+  "tip_en": "The long arm brings seven parcels inside. Check what the small bend opens up too."
+}

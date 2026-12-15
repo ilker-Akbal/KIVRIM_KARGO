@@ -28,7 +28,8 @@ func render(h: float, game: Game, selected: int, motion: Motion, time: float, su
 	var top := 32.0 + (h - 1240) * 0.074
 	i.button("back", Rect2(34, top, 88, 84), "", "back")
 	i.button("help", Rect2(598, top, 88, 84), "", "help")
-	i.label(words.t("level") % level.id, Vector2(360, top + 11), 25, Ink.TEAL, 1000)
+	var route := ceili(level.id / 9.0)
+	i.label(words.t("route") % route + "   ·   " + words.t("level") % level.id, Vector2(360, top + 11), 25, Ink.TEAL, 1000)
 	i.label(level["title_" + words.language], Vector2(360, top + 62), 43, Ink.NAVY, 1000, 450)
 	var inside := 0
 	for cell in game.cells:
@@ -52,7 +53,10 @@ func render(h: float, game: Game, selected: int, motion: Motion, time: float, su
 	var start := info_y + 69
 	board.layout(Rect2(50, start, 620, controls - start - 41), game)
 	board.render(game, selected, motion, time)
-	_tip(controls, game, motion, selected, suggestion)
+	if motion.delivering:
+		i.button("skip", Rect2(152, controls, 416, 91), words.t("skip"), "next", Ink.TEAL, Ink.WHITE)
+	else:
+		_tip(controls, game, motion, selected, suggestion)
 	_selection(controls + 151, game, selected)
 	var recommended: int = suggestion.move.y if suggestion.has("move") else 0
 	for dir in [-1, 1]:
@@ -69,9 +73,9 @@ func render(h: float, game: Game, selected: int, motion: Motion, time: float, su
 			i.disc(p, 21, Ink.WHITE)
 			i.icon("close", p, 30, Ink.DANGER)
 	var by := controls + 337
-	i.button("undo", Rect2(35, by, 206, 89), words.t("undo"), "undo", Ink.WHITE, Ink.NAVY, 27, game.moves > 0)
+	i.button("undo", Rect2(35, by, 206, 89), words.t("undo"), "undo", Ink.WHITE, Ink.NAVY, 27, game.moves > 0 and not game.won)
 	i.button("hint", Rect2(256, by, 208, 89), words.t("hint"), "tip", Ink.HONEY, Ink.NAVY, 28, not game.won)
-	i.button("restart", Rect2(479, by, 206, 89), words.t("restart"), "restart", Ink.WHITE, Ink.NAVY, 27)
+	i.button("restart", Rect2(479, by, 206, 89), words.t("restart"), "restart", Ink.WHITE, Ink.NAVY, 27, not game.won)
 
 
 func _selection(y: float, game: Game, selected: int) -> void:

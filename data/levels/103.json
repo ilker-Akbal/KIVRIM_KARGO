@@ -1,0 +1,13 @@
+{
+  "id": 103,
+  "size": [5, 6],
+  "start": [[1, 1], [1, 0], [2, 0], [2, 1], [2, 2], [2, 3], [3, 3], [3, 2]],
+  "target": [[0, 1], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [2, 3], [3, 3], [3, 4]],
+  "blocked": [[4, 2]],
+  "socket": null,
+  "limits": {"4": -1},
+  "title_tr": "Gök merdiveni",
+  "title_en": "Sky ladder",
+  "tip_tr": "İlk seçimde dört paketi birden veya yalnızca son paketi döndürmeyi karşılaştır.",
+  "tip_en": "Compare two openings. Turn the last four parcels together or just the tip."
+}

@@ -170,6 +170,24 @@ func icon(name: String, p: Vector2, s: float, col: Color) -> void:
 	var w := s * 0.112
 	var r := s * 0.39
 	match name:
+		"station":
+			path([p + Vector2(-0.47, -0.06)*s, p + Vector2(0, -0.43)*s, p + Vector2(0.47, -0.06)*s], col, w)
+			path([p + Vector2(-0.34, -0.12)*s, p + Vector2(-0.34, 0.39)*s, p + Vector2(0.34, 0.39)*s, p + Vector2(0.34, -0.12)*s], col, w)
+			line(p + Vector2(0, 0.1)*s, p + Vector2(0, 0.36)*s, col, w * 1.65)
+		"album":
+			for side in [-1, 1]:
+				var v := Vector2(side, 0) * s
+				var a := p - Vector2(0, s * 0.26)
+				var b := p + Vector2(0, s * 0.38)
+				path([a, a + v * 0.42 - Vector2(0, 0.1*s), b + v * 0.42 - Vector2(0, 0.1*s), b, a], col, w)
+		"stamp":
+			box(Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2), HONEY, 5)
+			for side in [-1, 1]:
+				for j in range(-2, 3):
+					disc(p + Vector2(side * r, j * r * 0.4), w * 0.74, HONEY)
+					disc(p + Vector2(j * r * 0.4, side * r), w * 0.74, HONEY)
+			box(Rect2(p - Vector2.ONE * r * 0.82, Vector2.ONE * r * 1.64), CORAL, 4)
+			star(p, s * 0.28, WHITE)
 		"entry":
 			arrow(p, Vector2.DOWN, s * 0.77, col, s * 0.164)
 		"play":

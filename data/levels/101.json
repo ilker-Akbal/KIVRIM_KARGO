@@ -1,0 +1,13 @@
+{
+  "id": 101,
+  "size": [5, 6],
+  "start": [[1, 4], [2, 4], [2, 3], [1, 3], [1, 2], [1, 1], [2, 1], [2, 2]],
+  "target": [[1, 1], [2, 1], [3, 1], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3], [4, 3], [1, 4], [2, 4]],
+  "blocked": [[4, 2], [0, 3]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "İkiz yıldızlar",
+  "title_en": "Twin stars",
+  "tip_tr": "İki farklı son şekle aynı sayıda hamleyle ulaşabilirsin. Uca yakın eklemleri dene.",
+  "tip_en": "Two shapes fit in equally few turns. Try the joints closest to the tip."
+}

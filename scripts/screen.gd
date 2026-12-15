@@ -28,6 +28,12 @@ var selected := -1
 var suggestion := {}
 var _time := 0.0
 var _save_error := 0.0
+var first_delivery := false
+var new_card := false
+var reward_time := 0.0
+var upgrade_time := 1.0
+var _play_from := "home"
+const UPGRADE_DURATION := 0.56
 
 
 func _ready() -> void:
@@ -52,10 +58,16 @@ func _process(delta: float) -> void:
 		queue_redraw()
 	if page == "play" and (motion.busy() or not motion.invalid.is_empty()):
 		if motion.tick(delta):
-			sound.play("win")
-			_show("win")
+			_result(false)
 		queue_redraw()
-	if profile.animations and (page in ["home", "win"] or (page == "play" and selected < 0 and game.level.id == 1)):
+	elif page == "win" and reward_time < Menus.REVEAL:
+		reward_time = minf(Menus.REVEAL, reward_time + delta)
+		queue_redraw()
+	if upgrade_time < UPGRADE_DURATION:
+		upgrade_time = minf(UPGRADE_DURATION, upgrade_time + delta)
+		if page == "stations" and (profile.animations or upgrade_time == UPGRADE_DURATION):
+			queue_redraw()
+	if profile.animations and (page == "home" or (page == "play" and selected < 0 and game.level.id == 1)):
 		_time += delta
 		queue_redraw()
 
@@ -69,6 +81,11 @@ func _draw() -> void:
 	var t := _time if profile.animations else 0.0
 	match page:
 		"home": menus.home(t)
+		"routes": menus.routes()
+		"album": menus.album()
+		"stations":
+			var progress := upgrade_time / UPGRADE_DURATION if profile.animations else 1.0
+			menus.stations(progress, upgrade_time < UPGRADE_DURATION)
 		"levels": menus.levels()
 		"settings": menus.settings()
 		"help": menus.help()
@@ -76,7 +93,7 @@ func _draw() -> void:
 		"play", "win":
 			play_view.render(size.y, game, selected, motion, t, suggestion)
 			if page == "win":
-				menus.win(game.level.id, game.moves, t)
+				menus.win(game.level.id, game.moves, reward_time, first_delivery, new_card)
 	if _save_error > 0:
 		ink.box(Rect2(62, 139, 596, 86), Ink.DANGER, 20)
 		ink.label(words.t("save_error"), Vector2(360, 182), 27, Ink.WHITE, 850, 576)
@@ -95,17 +112,26 @@ func _input(event: InputEvent) -> void:
 		if event.pressed and not event.echo:
 			_key(event.keycode)
 		return
-	if not (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventMouseMotion):
+	if not (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenDrag):
 		return
 	var p: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 	var hit := _hit(p)
-	if event is InputEventMouseMotion:
+	if event is InputEventMouseMotion or event is InputEventScreenDrag:
+		pointer.track(event, p)
+		if event is InputEventScreenDrag:
+			if pointer.dragged:
+				queue_redraw()
+			return
 		if ink.hover != hit:
 			ink.hover = hit
 			Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hit else Input.CURSOR_ARROW)
 			queue_redraw()
 		return
-	var action := pointer.handle(event, hit)
+	var action := pointer.handle(event, hit, p)
+	if action.begins_with("swipe_"):
+		action = action.trim_prefix("swipe_") + "_" + page
+		if page not in ["album", "stations", "levels"] or action not in ink.hits:
+			action = ""
 	if not action.is_empty():
 		_activate(action)
 	queue_redraw()
@@ -115,6 +141,8 @@ func _hit(p: Vector2) -> String:
 	var button := ink.hit(p)
 	if page != "play":
 		return button
+	if motion.delivering:
+		return button if button in ["skip", "back"] else ""
 	if motion.busy() and button not in ["undo", "restart", "back"]:
 		return ""
 	if button:
@@ -128,7 +156,7 @@ func _hit(p: Vector2) -> String:
 func _key(key: Key) -> void:
 	if key == KEY_ESCAPE:
 		_back()
-	elif page == "play":
+	elif page == "play" and not motion.delivering:
 		match key:
 			KEY_LEFT, KEY_A: _turn(-1)
 			KEY_RIGHT, KEY_D: _turn(1)
@@ -156,6 +184,14 @@ func _back() -> void:
 				get_tree().quit()
 		"help": _show(_return_to)
 		"licenses": _show("settings")
+		"levels": _show("routes")
+		"play":
+			if motion.delivering:
+				_result(true)
+				return
+			motion.clear()
+			menus.route = ceili(game.level.id / float(Menus.PAGE_SIZE))
+			_show(_play_from)
 		_:
 			motion.clear()
 			_show("home")
@@ -174,19 +210,54 @@ func _activate(action: String) -> void:
 		return
 	if action.begins_with("level_"):
 		sound.play("tap")
+		_play_from = "levels"
 		_start(int(action.trim_prefix("level_")))
+		return
+	if action.begins_with("route_") and page == "routes":
+		menus.route = int(action.trim_prefix("route_"))
+		sound.play("tap")
+		_show("levels")
+		return
+	if action.begins_with("card_") and page == "album":
+		menus.card = int(action.trim_prefix("card_"))
+		sound.play("tap")
+		_show("album")
+		return
+	if action.begins_with("upgrade_") and page == "stations":
+		var target := action.split("_")
+		_upgrade(int(target[1]), int(target[2]))
 		return
 	if action not in ["undo", "blank", "sound"]:
 		sound.play("tap")
 	match action:
 		"back", "back_ok", "home": _back()
-		"play": _start(profile.unlocked)
-		"levels":
-			menus.level_page = floori((profile.unlocked - 1) / float(Menus.PAGE_SIZE))
-			_show("levels")
+		"play":
+			_play_from = page
+			_start(profile.unlocked)
+		"routes": _show("routes")
+		"album":
+			menus.card = maxi(1, floori(profile.earned / float(Menus.PAGE_SIZE)))
+			_show("album")
+		"stations":
+			menus.station = 1
+			while menus.station < Profile.STATION_COUNT and profile.stages[menus.station-1] == 3:
+				menus.station += 1
+			_show("stations")
+		"prev_album", "next_album":
+			menus.card += 1 if action == "next_album" else -1
+			_show("album")
+		"prev_stations", "next_stations", "next_station":
+			menus.station += -1 if action == "prev_stations" else 1
+			upgrade_time = UPGRADE_DURATION
+			_show("stations")
 		"prev_levels", "next_levels":
-			menus.level_page += 1 if action == "next_levels" else -1
+			menus.route += 1 if action == "next_levels" else -1
 			_show("levels")
+		"skip":
+			if page == "play" and motion.delivering:
+				_result(true)
+			elif page == "win":
+				reward_time = Menus.REVEAL
 		"settings": _show(action)
 		"hint": _hint()
 		"help":
@@ -236,6 +307,8 @@ func _start(id: int) -> void:
 func _reset_view() -> void:
 	selected = -1
 	suggestion = {}
+	first_delivery = false
+	new_card = false
 	motion.clear()
 	_show("play")
 
@@ -260,5 +333,33 @@ func _turn(dir: int) -> void:
 		return
 	motion.begin(before, selected, dir, game.won)
 	sound.play("turn")
-	if game.won and not profile.complete(game.level.id, game.moves):
-		_save_error = 3.0
+	if game.won:
+		# Persist before the lid starts closing. The result screen never grants rewards.
+		var id: int = game.level.id
+		var route := ceili(id / float(Menus.PAGE_SIZE))
+		var old_count := profile.earned
+		var had_card := profile.card_unlocked(route)
+		if not profile.complete(id, game.moves):
+			_save_error = 3.0
+		first_delivery = profile.earned > old_count
+		new_card = not had_card and profile.card_unlocked(route)
+
+
+func _result(skipped: bool) -> void:
+	motion.clear()
+	reward_time = 0 if profile.animations and first_delivery and not skipped else Menus.REVEAL
+	sound.play("win")
+	_show("win")
+
+
+func _upgrade(station: int, stage: int) -> void:
+	if upgrade_time < UPGRADE_DURATION or station != menus.station:
+		return
+	if stage != profile.stages[station-1]+1 or not profile.station_unlocked(station):
+		return
+	if profile.upgrade(station, stage):
+		upgrade_time = 0
+		sound.play("win")
+		_show("stations")
+	else:
+		_save_error = 3

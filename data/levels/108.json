@@ -1,0 +1,14 @@
+{
+  "id": 108,
+  "size": [6, 5],
+  "start": [[3, 1], [2, 1], [2, 0], [1, 0], [1, 1], [1, 2], [1, 3], [1, 4]],
+  "target": [[2, 0], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [2, 4]],
+  "blocked": [[4, 3]],
+  "socket": [3, 2],
+  "limits": {"4": -1},
+  "entry": [0, 1],
+  "title_tr": "Son yıldız",
+  "title_en": "The last star",
+  "tip_tr": "İki farklı açılış en kısa yola çıkar. Yıldıza alttan bağlanmayı unutma.",
+  "tip_en": "Two openings lead to a shortest path. Remember to link the last parcel from below."
+}

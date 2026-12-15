@@ -1,0 +1,14 @@
+{
+  "id": 58,
+  "size": [6, 6],
+  "start": [[4, 2], [3, 2], [2, 2], [1, 2], [1, 3], [1, 4], [0, 4], [0, 3]],
+  "target": [[2, 1], [4, 1], [2, 2], [3, 2], [4, 2], [5, 2], [3, 3], [4, 3], [5, 3], [3, 4], [4, 4], [5, 4]],
+  "blocked": [[4, 0], [3, 1]],
+  "socket": [4, 3],
+  "limits": {},
+  "entry": [-1, 0],
+  "title_tr": "Bahçe duvarı",
+  "title_en": "Garden wall",
+  "tip_tr": "Üstteki engeller arasına takılırsan son iki paketin soldan nasıl geleceğini düşün.",
+  "tip_en": "If the upper blocks get in the way, plan how the last pair can arrive from the left."
+}

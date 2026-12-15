@@ -1,0 +1,14 @@
+{
+  "id": 61,
+  "size": [5, 6],
+  "start": [[3, 1], [3, 2], [2, 2], [2, 3], [1, 3], [1, 2], [0, 2], [0, 1]],
+  "target": [[1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2], [2, 3]],
+  "blocked": [[0, 4], [1, 5]],
+  "socket": [1, 0],
+  "limits": {},
+  "entry": [0, 1],
+  "title_tr": "Elma ağacı",
+  "title_en": "Apple tree",
+  "tip_tr": "Yedi paket içeride. Son bağlantıyı alttan kurmak için birkaçını dışarı al.",
+  "tip_en": "Seven parcels are inside. Move some back out to approach the star from below."
+}

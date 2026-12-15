@@ -1,0 +1,13 @@
+{
+  "id": 65,
+  "size": [6, 5],
+  "start": [[4, 2], [4, 1], [3, 1], [3, 2], [3, 3], [3, 4], [2, 4]],
+  "target": [[2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [0, 4], [1, 4], [2, 4]],
+  "blocked": [[4, 3]],
+  "socket": [1, 3],
+  "limits": {},
+  "title_tr": "Akarsu",
+  "title_en": "The stream",
+  "tip_tr": "Yıldız solda. Ona yaklaşırken zincirin büyük bölümünü dışarı açman gerekebilir.",
+  "tip_en": "The star is on the left. You may need to unfold most of the chain along the way."
+}
