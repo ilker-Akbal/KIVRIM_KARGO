@@ -1,0 +1,13 @@
+{
+  "id": 116,
+  "size": [5, 6],
+  "start": [[3, 4], [2, 4], [2, 3], [2, 2], [1, 2], [0, 2], [0, 3], [1, 3]],
+  "target": [[2, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4]],
+  "blocked": [[4, 2]],
+  "socket": null,
+  "limits": {"4": 1},
+  "title_tr": "İki ezgi",
+  "title_en": "Two melodies",
+  "tip_tr": "Çanın içine iki şekilde sığabilirsin. İkisi de aynı sayıda hamle ister.",
+  "tip_en": "Two different arrangements fit the bell in the same minimum number of turns."
+}

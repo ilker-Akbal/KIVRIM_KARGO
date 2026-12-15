@@ -1,4 +1,4 @@
-"""Summarize benchmark.gd captures, no third-party dependencies."""
+"""Summarize post-draw intervals without pooling different runs. No dependencies."""
 import json
 import math
 import statistics
@@ -14,25 +14,52 @@ def ms(values, quantile=.5):
     return f"{value / 1000:.2f}"
 
 
-def report(path):
+def summary(sample):
+    f = sample["frame_us"]
+    assert f and min(f) > 0
+    work = sample.get("process_us", [])
+    events = sample.get("event_us", [])
+    calls = sample.get("draw_calls", [])
+    size = sample.get("static_bytes")
+    start = sample.get("initial_bytes")
+    return [len(f), f"{1e6 / statistics.mean(f):.2f}", ms(f), ms(f, .95), ms(f, .99),
+            sum(t > 33_000 for t in f), sum(t > 50_000 for t in f), ms(f, 1),
+            ms(work), ms(work, .95), statistics.median(calls) if calls else "-",
+            len(events) if events else "-", ms(events), ms(events, .95),
+            ms(sample.get("level_us", [])), f"{size / 2**20:.2f}" if size else "-",
+            f"{(size-start)/1024:.1f}" if start else "-", sample.get("nodes", "-")]
+
+
+HEADER = ("case N FPS median_ms p95_ms p99_ms over33 over50 max_ms process_ms "
+          "process95_ms draws events event_ms event95_ms level_ms static_MiB delta_KiB nodes")
+
+
+def report(path, table=False):
     data = json.loads(path.read_text(encoding="utf-8-sig"))
-    print(data["version"], data["renderer"], data["gpu"], data["resolution"],
-          "startup ms", ms([data["startup_us"]]))
-    print("  N  FPS  median p95 p99 process-med draw-med event-med event95 load-med >50ms staticMiB")
-    for case, sample in data["scenarios"].items():
-        frames = sample["frame_us"]
-        events = sample["event_us"]
-        print(case, len(frames), f"{1e6 / statistics.mean(frames):.2f}",
-              ms(frames), ms(frames, .95), ms(frames, .99),
-              ms(sample["process_us"]), statistics.median(sample["draw_calls"]),
-              ms(events), ms(events, .95), ms(sample["level_us"]),
-              sum(t > 50_000 for t in frames), f"{sample['static_bytes'] / 2**20:.2f}")
-    if set("BCDE").issubset(data["scenarios"]):
-        gameplay = [t for key in "BCDE" for t in data["scenarios"][key]["frame_us"]]
-        print("B–E", len(gameplay), f"{1e6 / statistics.mean(gameplay):.2f}",
-              ms(gameplay), ms(gameplay, .95), ms(gameplay, .99))
+    run = data.get("pass", "cold")
+    startup = ms([data["startup_us"]]) if "startup_us" in data else "-"
+    prefix = [path.stem, data["version"], run, data["resolution"], startup]
+    if not table:
+        print(*prefix[:3], data["renderer"], data["gpu"], data["resolution"],
+              "startup ms", startup)
+        print(HEADER)
+    scenarios = data["scenarios"]
+    if set("BCDE").issubset(scenarios):
+        frames = [t for key in "BCDE" for t in scenarios[key]["frame_us"]]
+        scenarios["B–E"] = {"frame_us": frames}
+    for case, sample in scenarios.items():
+        row = [case] + summary(sample)
+        if table:
+            print(*prefix, *row, sep="\t")
+        else:
+            print(*row)
 
 
 if __name__ == "__main__":
-    for name in sys.argv[1:]:
-        report(Path(name))
+    arguments = sys.argv[1:]
+    tsv = "--tsv" in arguments
+    if tsv:
+        arguments.remove("--tsv")
+        print("run", "version", "pass", "resolution", "startup_ms", *HEADER.split(), sep="\t")
+    for name in arguments:
+        report(Path(name), tsv)

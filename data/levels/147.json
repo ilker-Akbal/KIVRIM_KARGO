@@ -1,0 +1,14 @@
+{
+  "id": 147,
+  "size": [5, 5],
+  "start": [[1, 3], [1, 4], [2, 4], [2, 3], [2, 2], [1, 2], [1, 1], [1, 0]],
+  "target": [[1, 0], [2, 0], [3, 0], [4, 0], [1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [4, 3]],
+  "blocked": [[0, 3]],
+  "socket": [2, 1],
+  "limits": {},
+  "entry": [1, 0],
+  "title_tr": "Makara",
+  "title_en": "Pulley",
+  "tip_tr": "Ucu yıldıza getirmek kolay. Hemen sağındaki hücreye hangi paket gelmeli?",
+  "tip_en": "The tip can reach the star quickly. Which parcel belongs just to its right?"
+}

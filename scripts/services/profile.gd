@@ -2,15 +2,18 @@ extends RefCounted
 ## Local settings and sequential campaign progress. No scene or autoload dependency.
 
 const Levels = preload("res://scripts/core/levels.gd")
-const VERSION := 4
-const OLD_CAPS := {1: 16, 2: 54}
+const VERSION := 5
+const OLD_CAPS := {1: 16, 2: 54, 3: 108, 4: 108}
 const LEVEL_COUNT := Levels.COUNT
 const MAX_BYTES := 16384
 const ROUTE_SIZE := 9
-const ROUTE_COUNT := 12
+const ROUTE_COUNT := floori(float(LEVEL_COUNT) / ROUTE_SIZE)
 const STATION_COUNT := 6
 const COSTS := [3, 6, 9]
 const EMPTY_STAGES := [0, 0, 0, 0, 0, 0]
+const FIRST_PLATE_ROUTE := STATION_COUNT * 2 + 1
+const PLATE_COUNT := ROUTE_COUNT - FIRST_PLATE_ROUTE + 1
+const PLATE_COST := 9
 
 var language := "tr"
 var sound := true
@@ -20,16 +23,18 @@ var high_contrast := false
 var master_volume := 100
 var effects_volume := 100
 var unlocked := 1
+var last_route := 0
 var completed: Array[int] = []
 var best: Dictionary = {}
 var stages: Array[int] = [0, 0, 0, 0, 0, 0]
+var plates: Array[int] = [] # Purchased route IDs, sorted and unique.
 
 # The campaign is a validated consecutive list of unique wins. Stamps, routes
 # and cards never need separate claim flags, even when loading older records.
 var earned: int:
 	get: return completed.size()
 var spent: int:
-	get: return _cost(stages)
+	get: return _cost(stages) + plates.size() * PLATE_COST
 var balance: int:
 	get: return maxi(0, earned - spent)
 
@@ -53,8 +58,10 @@ func load_data() -> void:
 	effects_volume = data.get("effects_volume", 100)
 	unlocked = data.get("unlocked", 1)
 	completed.assign(data.get("completed", []))
+	last_route = data.get("last_route", ceili(completed.size() / float(ROUTE_SIZE)))
 	best = data.get("best", {})
 	stages.assign(data.get("stages", EMPTY_STAGES))
+	plates.assign(data.get("plates", []))
 
 
 func route_unlocked(route: int) -> bool:
@@ -75,6 +82,27 @@ func station_unlocked(station: int) -> bool:
 	return station >= 1 and station <= STATION_COUNT and card_unlocked(station * 2)
 
 
+func plate_unlocked(route: int) -> bool:
+	return route >= FIRST_PLATE_ROUTE and card_unlocked(route)
+
+
+func plate_owned(route: int) -> bool:
+	return route in plates
+
+
+func buy_plate(route: int) -> bool:
+	if balance < PLATE_COST or not plate_unlocked(route) or plate_owned(route):
+		return false
+	# Publish ownership and its derived cost only after the entire record commits.
+	var pending := plates.duplicate()
+	pending.append(route)
+	pending.sort()
+	if not _save_with(stages, pending):
+		return false
+	plates = pending
+	return true
+
+
 func upgrade(station: int, expected_stage: int) -> bool:
 	# A repeated tap specifies the same target stage and cannot buy the next one.
 	if expected_stage < 1 or expected_stage > COSTS.size() or balance < COSTS[expected_stage - 1]:
@@ -83,7 +111,7 @@ func upgrade(station: int, expected_stage: int) -> bool:
 		return false
 	var pending := stages.duplicate()
 	pending[station - 1] = expected_stage
-	if not _save_with(pending):
+	if not _save_with(pending, plates):
 		return false
 	stages = pending
 	return true
@@ -92,6 +120,7 @@ func upgrade(station: int, expected_stage: int) -> bool:
 func complete(id: int, moves: int) -> bool:
 	if id < 1 or id > unlocked or moves < 1 or moves > 2147483647:
 		return false
+	last_route = ceili(id / float(ROUTE_SIZE))
 	if not completed.has(id):
 		completed.append(id)
 	best[str(id)] = mini(moves, best.get(str(id), moves))
@@ -101,14 +130,14 @@ func complete(id: int, moves: int) -> bool:
 
 
 func save() -> bool:
-	return _save_with(stages)
+	return _save_with(stages, plates)
 
 
-func _save_with(pending: Array[int]) -> bool:
+func _save_with(station_stages: Array[int], plate_ids: Array[int]) -> bool:
 	var data := _normalize({
 		"version": VERSION, "language": language, "sound": sound,
 		"animations": animations, "unlocked": unlocked,
-		"completed": completed, "best": best, "stages": pending,
+		"completed": completed, "best": best, "stages": station_stages, "plates": plate_ids, "last_route": last_route,
 		"text_size": text_size, "high_contrast": high_contrast,
 		"master_volume": master_volume, "effects_volume": effects_volume,
 	})
@@ -156,11 +185,9 @@ static func _read(path: String) -> Dictionary:
 	# Verify the old checksum and cap first. Pending and completed campaigns
 	# used the same final unlocked ID. Only winners gain the next level.
 	# Migrate in memory, leaving the file intact until the next explicit save.
-	if data.version < 3:
+	if data.version < VERSION:
 		data.unlocked = mini(LEVEL_COUNT, data.completed.size() + 1)
-		data.stages = EMPTY_STAGES
-	# v1–v3 have no volume or accessibility fields. load_data assigns defaults
-	# only after validating the original format, retaining mute and animation.
+	# load_data supplies defaults only for fields absent from that version.
 	data.version = VERSION
 	return data
 
@@ -222,7 +249,7 @@ static func _normalize(raw: Variant) -> Dictionary:
 		if _cost(purchases) > count:
 			return {}
 		data.stages = purchases
-	if version == VERSION:
+	if version >= 4:
 		if not _integer(raw.get("text_size"), 0, 2) or raw.get("high_contrast") is not bool:
 			return {}
 		if not _integer(raw.get("master_volume"), 0, 100) or not _integer(raw.get("effects_volume"), 0, 100):
@@ -231,4 +258,20 @@ static func _normalize(raw: Variant) -> Dictionary:
 		data.high_contrast = raw.high_contrast
 		data.master_volume = int(raw.master_volume)
 		data.effects_volume = int(raw.effects_volume)
+	if version >= 5:
+		if not _integer(raw.get("last_route"), 0, ceili(next / float(ROUTE_SIZE))):
+			return {}
+		data.last_route = int(raw.last_route)
+		if raw.get("plates") is not Array or raw.plates.size() > PLATE_COUNT:
+			return {}
+		var ids: Array[int] = []
+		var previous := FIRST_PLATE_ROUTE - 1
+		for route in raw.plates:
+			if not _integer(route, previous + 1, ROUTE_COUNT) or route * ROUTE_SIZE > count:
+				return {}
+			previous = int(route)
+			ids.append(previous)
+		if _cost(data.stages) + ids.size() * PLATE_COST > count:
+			return {}
+		data.plates = ids
 	return data

@@ -1,0 +1,13 @@
+{
+  "id": 119,
+  "size": [5, 5],
+  "start": [[1, 3], [1, 4], [2, 4], [2, 3], [2, 2], [3, 2], [3, 1], [3, 0]],
+  "target": [[2, 1], [3, 1], [4, 1], [1, 2], [2, 2], [3, 2], [4, 2], [0, 3], [1, 3], [2, 3], [0, 4], [1, 4]],
+  "blocked": [[3, 3]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Kaya çıkıntısı",
+  "title_en": "Rock ledge",
+  "tip_tr": "Uç iki yana da sığıyor. İkinci dönüşte ucun kayaya göre yerine bak.",
+  "tip_en": "The tip fits on either side. After a second turn, where is it relative to the rock?"
+}

@@ -1,0 +1,13 @@
+{
+  "id": 122,
+  "size": [5, 5],
+  "start": [[1, 1], [2, 1], [3, 1], [3, 2], [2, 2], [2, 3], [2, 4], [3, 4]],
+  "target": [[1, 1], [2, 1], [0, 2], [1, 2], [0, 3], [1, 3], [2, 3], [0, 4], [1, 4]],
+  "blocked": [],
+  "socket": null,
+  "limits": {},
+  "title_tr": "İnce yarık",
+  "title_en": "Narrow crack",
+  "tip_tr": "İki açılışta da beş paket içeride. Ucu tekrar bükebildiğin yolu ara.",
+  "tip_en": "Both openings fit five parcels. Look for a way to bend the tip again."
+}

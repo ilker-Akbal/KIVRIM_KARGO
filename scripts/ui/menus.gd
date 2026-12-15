@@ -5,8 +5,11 @@ const Copy = preload("res://scripts/ui/strings.gd")
 const Profile = preload("res://scripts/services/profile.gd")
 const Postcards = preload("res://scripts/ui/postcards.gd")
 const StationArt = preload("res://scripts/ui/station_art.gd")
+const Plaques = preload("res://scripts/ui/plaques.gd")
 const PAGE_SIZE := Profile.ROUTE_SIZE
 const PAGE_COUNT := Profile.ROUTE_COUNT
+const ROUTES_PER_SHEET := 9
+const SHEETS := ceili(float(PAGE_COUNT) / ROUTES_PER_SHEET)
 const COLUMNS := 3
 const REVEAL := 0.68
 
@@ -15,6 +18,8 @@ var words: Copy
 var profile: Profile
 var h: float
 var route := 1
+var sheet := 1
+var plate := Profile.FIRST_PLATE_ROUTE
 var card := 1
 var flip := 1.0
 var station := 1
@@ -55,10 +60,11 @@ func progress(y: float) -> void:
 	i.label(words.t("progress") % [profile.earned, Profile.LEVEL_COUNT], Vector2(279, y - 15), 28, Ink.MUTED, 850, 323)
 	i.icon("stamp", Vector2(480, y - 16), 35, Ink.NAVY)
 	i.label(str(profile.balance), Vector2(511, y - 15), 28, Ink.NAVY, 1000, 95, 1)
+	var pitch := 540.0 / PAGE_COUNT
 	for j in PAGE_COUNT:
-		var track := Rect2(111 + 42*j, y + 14, 36, 12)
+		var track := Rect2(93 + pitch*j, y + 14, pitch-6, 12)
 		i.box(track, Ink.SAND, 6)
-		track.size.x = 4.0 * profile.route_progress(j+1)
+		track.size.x *= profile.route_progress(j+1) / float(PAGE_SIZE)
 		i.box(track, Ink.TEAL, 6)
 
 
@@ -75,14 +81,22 @@ func header(title: String) -> void:
 func routes() -> void:
 	header(words.t("routes"))
 	progress(179)
-	var stride := (h - 404) / 6.0
-	for j in PAGE_COUNT:
-		var rect := Rect2(36 + (j%2)*332, 236 + floorf(j/2.0)*stride, 316, stride - 17)
-		_route_tile(j+1, rect)
+	var stride := (h - 494) / 5.0
+	var first := (sheet - 1) * ROUTES_PER_SHEET + 1
+	_arrows("routes", 224, sheet, SHEETS)
+	i.label(words.t("route_span") % [first, first + ROUTES_PER_SHEET - 1], Vector2(360, 268), 33, Ink.NAVY, 1000, 385)
+	for j in ROUTES_PER_SHEET:
+		var rect := Rect2(36 + (j%2)*332, 348 + floorf(j/2.0)*stride, 316, stride - 18)
+		_route_tile(first+j, rect)
+	var corner := Rect2(368, 348+4*stride, 316, stride-18)
+	i.button("album", corner, words.t("album_short"), "album", Ink.NAVY, Ink.WHITE, 32)
 	var done := profile.earned == Profile.LEVEL_COUNT
-	var title := words.t("all_done") % Profile.LEVEL_COUNT if done else words.t("next_stop") + "   ·   %03d" % profile.unlocked
-	i.button("album" if done else "play", Rect2(46, h-143, 628, 99), title,
-		"album" if done else "play", Ink.TEAL if done else Ink.CORAL, Ink.WHITE, 34)
+	var recent := profile.last_route > 0
+	if recent:
+		i.button("recent", Rect2(38, h-138, 287, 96), words.t("recent") % profile.last_route, "", Ink.WHITE, Ink.NAVY, 30)
+	var title := words.t("replay" if done else ("next_short" if recent else "next_stop")) + "  ·  %03d" % profile.unlocked
+	var button := Rect2(345, h-138, 337, 96) if recent else Rect2(46, h-138, 628, 96)
+	i.button("play", button, title, "play", Ink.CORAL, Ink.WHITE, 32)
 
 
 func _route_tile(id: int, r: Rect2) -> void:
@@ -274,24 +288,29 @@ func album() -> void:
 	header(words.t("album"))
 	var d := h - 1240
 	var open := profile.card_unlocked(card)
-	var top := 154 + d * 0.30
+	var top := 149 + d * 0.22
 	var name := words.t("route_%d" % card)
 	_arrows("album", top, card, PAGE_COUNT)
 	i.label(words.t("route") % card, Vector2(360, top+18), 25, Ink.TEAL, 1000)
 	i.label(name, Vector2(360, top+70), 40, Ink.NAVY, 1000, 400)
-	var y := top + 137
-	_paper(y, 485)
+	var y := top + 127 + 0.14*d
+	_paper(y, 460)
 	var scale := 1.13 - 0.065*(1-smoothstep(0,1,flip))
-	prints.draw(card, Vector2(360, y+173) - Vector2(240,120)*scale, scale, not open)
-	i.c.draw_dashed_line(Vector2(95, y+328), Vector2(621,y+328), Ink.SAND, 3, 9)
-	i.label(name, Vector2(96, y+365), 39, Ink.NAVY, 1000, 349, 1)
-	i.label(words.t("progress") % [profile.route_progress(card), PAGE_SIZE], Vector2(97, y+423), 29, Ink.MUTED, 850, 349, 1)
-	_postmark(Vector2(558, y+386), 55, open)
-	i.label(words.t("done" if open else "locked_card"), Vector2(360, y+550), 32, Ink.TEAL if open else Ink.MUTED)
-	i.label(words.t("cards") % floori(profile.earned / 9.0), Vector2(360, h-322-d*0.23), 30, Ink.NAVY, 1000)
+	prints.draw(card, Vector2(360, y+166) - Vector2(240,120)*scale, scale, not open)
+	i.c.draw_dashed_line(Vector2(95, y+317), Vector2(621,y+317), Ink.SAND, 3, 9)
+	var status := "done" if open else "locked_card"
+	if profile.plate_unlocked(card):
+		status = "plate_owned" if profile.plate_owned(card) else "plate_new"
+	i.label(words.t(status), Vector2(94, y+359), 31, Ink.TEAL if open else Ink.MUTED, 1000, 348, 1)
+	i.label(words.t("progress") % [profile.route_progress(card), PAGE_SIZE], Vector2(95, y+409), 27, Ink.MUTED, 850, 343, 1)
+	_postmark(Vector2(558, y+386), 50, open)
+	var bar := h - 468 - d*0.24
+	i.label(words.t("cards") % [floori(profile.earned / float(PAGE_SIZE)), PAGE_COUNT], Vector2(176, bar+47), 30, Ink.NAVY, 1000, 249)
+	i.button("plates", Rect2(321, bar, 351, 88), words.t("plates"), "star", Ink.HONEY, Ink.NAVY, 30)
+	var grid := h - 350 - d*0.12
 	for j in PAGE_COUNT:
 		var id := j+1
-		var rect := Rect2(45 + j%6*106, h-267-d*0.23+floorf(j/6.0)*111, 97, 94)
+		var rect := Rect2(45 + j%6*106, grid+floorf(j/6.0)*108, 97, 94)
 		var done := profile.card_unlocked(id)
 		var key := "card_%d" % id
 		i.zone(key, rect.grow(3))
@@ -300,8 +319,53 @@ func album() -> void:
 		i.box(rect, selected_color if selected else (Ink.WHITE if done else Color("#efe3ce")), 20,
 			Ink.DARK if i.high_contrast else Ink.SAND, 3 if i.high_contrast else 2)
 		var fg := Ink.WHITE if selected else (Ink.TEAL if done else Ink.MUTED)
-		i.label("%02d" % id, rect.get_center() - Vector2(0, 15), 31, fg, 1000)
 		i.icon("check" if done else "lock", rect.get_center() + Vector2(0, 21), 24, fg)
+		if profile.plate_owned(id):
+			i.star(rect.position + Vector2(80, 68), 12, Ink.HONEY if selected else Ink.RUST)
+	for j in PAGE_COUNT:
+		var id := j + 1
+		var active := card == id or "card_%d" % id == i.down
+		var color := Ink.WHITE if active else (Ink.TEAL if profile.card_unlocked(id) else Ink.MUTED)
+		i.label("%02d" % id, Vector2(93.5 + j%6*106, grid+floorf(j/6.0)*108+32), 31, color, 1000)
+
+
+func plates() -> void:
+	header(words.t("plates"))
+	var d := h - 1240.0
+	i.label(words.t("plate_count") % [profile.plates.size(), Profile.PLATE_COUNT], Vector2(177, 184), 29, Ink.NAVY, 1000, 250)
+	i.icon("stamp", Vector2(471,184), 42, Ink.RUST)
+	i.label(words.t("cost") % profile.balance, Vector2(575,184), 32, Ink.NAVY, 1000, 159)
+	var stride := (h - 542 - d*0.24) / 3.0
+	for j in Profile.PLATE_COUNT:
+		var id := Profile.FIRST_PLATE_ROUTE + j
+		var r := Rect2(42 + j%2*328, 237+floorf(j/2.0)*stride + 0.1*d, 308, stride - 20)
+		var key := "plate_%d" % id
+		i.zone(key, r.grow(3))
+		var owned := profile.plate_owned(id)
+		var open := profile.plate_unlocked(id)
+		var selected := plate == id
+		if i.down == key:
+			r.position.y += 4
+		Plaques.draw(i, r, id, selected, open, owned)
+		i.label(words.t("route_%d" % id), r.get_center()+Vector2(0,33), 29, Ink.NAVY, 1000, 270)
+		var state := "plate_owned" if owned else ("plate_ready" if open else "locked_card")
+		var caption := words.t(state) if open else (words.t("route") % id)
+		i.label(caption, r.get_center()+Vector2(0,74), 23, Ink.TEAL if owned else Ink.MUTED, 850, 250)
+	var bottom := h-145-d*0.05
+	var can_buy := profile.plate_unlocked(plate) and not profile.plate_owned(plate)
+	var title := words.t("plate_locked") % plate
+	if profile.plate_owned(plate):
+		title = words.t("plate_owned")
+	elif can_buy:
+		if profile.balance < Profile.PLATE_COST:
+			title = words.t("plate_short") % (Profile.PLATE_COST-profile.balance)
+			can_buy = false
+		else:
+			title = words.t("plate_buy") % Profile.PLATE_COST
+	i.label(words.t("route_%d" % plate), Vector2(360,bottom-110), 34, Ink.NAVY, 1000, 585)
+	i.label(words.t("plate_note"), Vector2(360,bottom-59), 26, Ink.MUTED, 850, 638)
+	var symbol := "check" if profile.plate_owned(plate) else ("stamp" if profile.plate_unlocked(plate) else "lock")
+	i.button("buy_%d" % plate, Rect2(51,bottom,618,101), title, symbol, Ink.CORAL, Ink.WHITE, 34, can_buy)
 
 
 func _paper(y: float, height: float) -> void:

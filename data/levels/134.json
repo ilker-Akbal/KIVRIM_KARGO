@@ -1,0 +1,14 @@
+{
+  "id": 134,
+  "size": [6, 5],
+  "start": [[4, 3], [5, 3], [5, 2], [4, 2], [3, 2], [3, 3], [3, 4], [4, 4]],
+  "target": [[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [4, 3], [1, 4], [2, 4]],
+  "blocked": [[3, 0]],
+  "socket": [1, 3],
+  "limits": {},
+  "entry": [0, -1],
+  "title_tr": "Saz adası",
+  "title_en": "Reed island",
+  "tip_tr": "Yıldızın üstüne gelecek paketi belirle. Kalanlar iki biçimde sığabilir.",
+  "tip_en": "Pick out the parcel that belongs above the star. The rest fit in two ways."
+}

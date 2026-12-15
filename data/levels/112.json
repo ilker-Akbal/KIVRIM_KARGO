@@ -1,0 +1,13 @@
+{
+  "id": 112,
+  "size": [5, 6],
+  "start": [[3, 1], [2, 1], [2, 2], [3, 2], [4, 2], [4, 3], [4, 4], [4, 5]],
+  "target": [[4, 0], [2, 1], [3, 1], [4, 1], [1, 2], [2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [4, 4]],
+  "blocked": [[1, 4]],
+  "socket": [1, 2],
+  "limits": {},
+  "title_tr": "Öğle vakti",
+  "title_en": "High noon",
+  "tip_tr": "Yıldıza erken varırsan orada kalmak zorunda değilsin.",
+  "tip_en": "If the tip reaches the star early, you can still move it away."
+}

@@ -1,0 +1,13 @@
+{
+  "id": 114,
+  "size": [5, 6],
+  "start": [[1, 1], [2, 1], [2, 2], [1, 2], [1, 3], [1, 4], [2, 4], [3, 4]],
+  "target": [[1, 1], [3, 1], [1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [3, 3], [4, 3]],
+  "blocked": [[0, 2]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Yankı",
+  "title_en": "Echo",
+  "tip_tr": "Son eklemin iki yönünü de dene. Hangisi ilk ekleme de yer açıyor?",
+  "tip_en": "Preview both turns of the last joint. Which one also frees the first joint?"
+}

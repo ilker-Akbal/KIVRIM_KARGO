@@ -3,7 +3,8 @@ extends RefCounted
 const Ink = preload("res://scripts/ui/ink.gd")
 const SKIES := [
 	"#ffcf98", "#ffcbad", "#8ed9ef", "#ffcf93", "#efacc0", "#85d1d2",
-	"#f7dd90", "#a4d4e4", "#f7bb92", "#9ecff1", "#dfb3e0", "#304573"
+	"#f7dd90", "#a4d4e4", "#f7bb92", "#9ecff1", "#dfb3e0", "#304573",
+	"#f6b598", "#ffcd88", "#90d8d6", "#f5da88", "#a3cbe6", "#20375f"
 ]
 const RED := Color("#e5543b")
 const DARK := Color("#273f59")
@@ -28,13 +29,19 @@ func draw(route: int, p: Vector2, scale: float, locked := false) -> void:
 	_detail = scale >= 0.4 and not locked
 	i.c.draw_set_transform(p, 0, Vector2.ONE * scale)
 	var sky := Color("#d4dedb") if locked else Color(SKIES[route-1])
-	var ground := Color("#9cb0b3") if locked else (SEA if route in [3, 5, 8] else LEAF)
+	var ground := Color("#9cb0b3") if locked else (SEA if route in [3, 5, 8, 15] else LEAF)
 	var shade := DARK if i.high_contrast else Color("#718493")
-	var night := route == 12
+	var night := route in [12, 18]
 	i.box(Rect2(0, 0, 480, 240), sky, 20)
-	if not locked:
-		if route == 10:
-			ground = Color("#d3e9ef")
+	if route == 18:
+		_polar_sky(locked, shade)
+		if not locked:
+			ground = Color("#b8dbe2")
+	elif not locked:
+		match route:
+			10, 17: ground = Color("#d3e9ef")
+			13: ground = Color("#ebb683")
+			14: ground = Color("#cc7958")
 		if night:
 			if _detail:
 				i.disc(Vector2(111, 72), 52, Color("#e8eeff1c"))
@@ -49,13 +56,15 @@ func draw(route: int, p: Vector2, scale: float, locked := false) -> void:
 			ground = DARK
 		else:
 			var sun := Vector2(244, 120) if route == 1 else Vector2(391, 62)
+			if route == 14:
+				sun = Vector2(249, 58)
 			if _detail:
 				i.disc(sun, 99 if route == 1 else 47, Color("#fff5cf50"))
 				i.box(Rect2(119, 55, 63, 5), LIGHT, 3)
 				i.box(Rect2(37, 84, 31, 4), LIGHT, 2)
 			i.disc(sun, 85 if route == 1 else 35, GOLD)
 			i.disc(sun, 74 if route == 1 else 29, Color("#fff4ad"))
-			if _detail:
+			if _detail and route != 15:
 				_cloud(38, 60)
 				_cloud(289, 98)
 			if _detail and route in [3, 5, 9]:
@@ -64,7 +73,7 @@ func draw(route: int, p: Vector2, scale: float, locked := false) -> void:
 					i.path([a + Vector2(-10, -6), a, a + Vector2(10, -7)], DARK, 4)
 	# The foreground hides the foothills, leaving the outer corners rounded.
 	var hills := Color("#a9bcbe") if locked else (Ink.BLUE if night else sky.darkened(0.15))
-	if _detail:
+	if _detail and route != 18:
 		i.poly([Vector2(0, 116), Vector2(71, 106), Vector2(141, 128), Vector2(206, 84),
 			Vector2(325, 135), Vector2(419, 94), Vector2(480, 114), Vector2(480, 169),
 			Vector2(0, 169)], sky.lightened(0.24))
@@ -73,7 +82,7 @@ func draw(route: int, p: Vector2, scale: float, locked := false) -> void:
 	i.box(Rect2(0, 174, 480, 66), ground, 20)
 	i.c.draw_rect(Rect2(0, 174, 480, 34), ground)
 	if _detail:
-		i.c.draw_rect(Rect2(0, 174, 480, 10), LIGHT if route in [3, 5, 8] else SHADOW)
+		i.c.draw_rect(Rect2(0, 174, 480, 10), LIGHT if route in [3, 5, 8, 15] else SHADOW)
 	var ink := shade if locked else DARK
 	var body := shade if locked else PALE
 	var accent := shade if locked else RED
@@ -278,6 +287,12 @@ func draw(route: int, p: Vector2, scale: float, locked := false) -> void:
 				i.arc(Vector2(265,139), 66, PI+0.08, 4.53, 18, RIDGE, 6, true)
 				i.line(Vector2(283,93), Vector2(350,51), LIGHT, 5)
 				i.star(Vector2(404, 25), 15, PALE, 4, 0.28)
+		13: _bell_court(ink, body, accent, gold)
+		14: _canyon(locked, shade)
+		15: _crane(ink, body, accent, gold)
+		16: _crossroads(ink, body, accent, gold)
+		17: _cable_car(ink, body, accent, gold)
+		18: _polar_station(ink, body, accent, gold)
 	if _detail:
 		_foreground(route)
 	if _detail or i.high_contrast or locked:
@@ -286,19 +301,173 @@ func draw(route: int, p: Vector2, scale: float, locked := false) -> void:
 	i.c.draw_set_transform(Vector2.ZERO)
 
 
+func _bell_court(ink: Color, body: Color, accent: Color, gold: Color) -> void:
+	for x in [137, 343]:
+		i.box(Rect2(x - 13, 71, 26, 122), ink, 6)
+		i.box(Rect2(x - 22, 168, 44, 30), body, 5)
+		if _detail:
+			i.box(Rect2(x - 9, 80, 6, 83), RIDGE, 3)
+			_tree(65 if x == 137 else 415, 194, 46, ink, LEAF)
+	i.box(Rect2(98, 190, 284, 17), ink, 5)
+	i.line(Vector2(101, 72), Vector2(379, 72), ink, 15)
+	i.poly([Vector2(81, 70), Vector2(240, 12), Vector2(399, 70)], accent)
+	i.line(Vector2(240, 74), Vector2(240, 103), ink, 10)
+	i.disc(Vector2(240, 166), 13, ink)
+	i.disc(Vector2(240, 125), 36, gold)
+	i.poly([Vector2(204, 123), Vector2(276, 123), Vector2(280, 142), Vector2(296, 160),
+		Vector2(184, 160), Vector2(200, 142)], gold)
+	i.line(Vector2(184, 160), Vector2(296, 160), accent, 8)
+	if _detail:
+		i.line(Vector2(143, 60), Vector2(240, 26), LIGHT, 5)
+		i.arc(Vector2(240, 125), 25, PI, 4.54, 9, PALE, 6)
+		i.star(Vector2(242, 133), 13, accent, 4, 0.35)
+		for side in [-1, 1]:
+			for y in [112, 130]:
+				i.line(Vector2(240 + side * 51, y), Vector2(240 + side * 68, y + (y - 121)), PALE, 5)
+
+
+func _canyon(locked: bool, shade: Color) -> void:
+	var river := shade if locked else SEA
+	i.poly([Vector2(231, 145), Vector2(254, 145), Vector2(311, 165), Vector2(236, 193),
+		Vector2(348, 240), Vector2(222, 240), Vector2(162, 191), Vector2(262, 166)], river)
+	for side in [-1, 1]:
+		var edge: int = 240 + side * 148
+		var top := 43 if side == -1 else 70
+		var rock := Color("#b4523a") if side == -1 else Color("#ab4a3f")
+		i.poly([Vector2(edge - 76, 196), Vector2(edge - 59, 128), Vector2(edge - 40, 120),
+			Vector2(edge - 36, top), Vector2(edge + 34, top), Vector2(edge + 40, 90),
+			Vector2(edge + 54, 99), Vector2(edge + 64, 153), Vector2(edge + 83, 192)], shade if locked else rock)
+		if _detail:
+			i.poly([Vector2(edge - 76, 196), Vector2(edge - 59, 128), Vector2(edge - 40, 120),
+				Vector2(edge - 36, top), Vector2(edge + 8, top), Vector2(edge - 6, 193)], Color("#e78750"))
+			for y in [top + 15, 111, 148]:
+				i.box(Rect2(edge - 33, y, 52, 7), LIGHT, 3)
+			i.box(Rect2(edge - 77, 192, 158, 10), SHADOW, 5)
+	if _detail:
+		i.path([Vector2(256, 170), Vector2(188, 192), Vector2(229, 221)], REFLECTION, 5)
+		for k in 3:
+			i.box(Rect2(356 + k * 31, 218 - k % 2 * 7, 21, 7), SHADOW, 4)
+
+
+func _crane(ink: Color, body: Color, accent: Color, gold: Color) -> void:
+	i.line(Vector2(243, 135), Vector2(238, 206), ink, 7)
+	i.path([Vector2(219, 138), Vector2(209, 169), Vector2(181, 153)], ink, 7)
+	i.poly([Vector2(186, 123), Vector2(312, 107), Vector2(356, 150), Vector2(266, 145)], ink)
+	i.path([Vector2(233, 139), Vector2(176, 123), Vector2(161, 101), Vector2(173, 72), Vector2(155, 59)],
+		body, 17)
+	i.poly([Vector2(147, 55), Vector2(143, 70), Vector2(65, 71)], gold)
+	i.disc(Vector2(152, 60), 16, body)
+	i.line(Vector2(144, 47), Vector2(158, 47), accent, 7)
+	i.disc(Vector2(147, 58), 4, ink)
+	# The long feather tips form a distinctive silhouette even at grid size.
+	i.poly([Vector2(172, 122), Vector2(228, 92), Vector2(263, 45), Vector2(349, 14),
+		Vector2(311, 54), Vector2(355, 35), Vector2(314, 81), Vector2(346, 70),
+		Vector2(298, 122), Vector2(251, 153), Vector2(206, 148)], body)
+	if _detail:
+		i.poly([Vector2(209, 128), Vector2(264, 97), Vector2(304, 53), Vector2(265, 115)], SHADOW)
+		i.line(Vector2(215, 202), Vector2(267, 202), REFLECTION, 6)
+		for x in [34, 60, 405, 428]:
+			var y: int = 119 + x % 41
+			i.line(Vector2(x, y), Vector2(x, 196), LEAF, 5)
+			i.line(Vector2(x, y - 22), Vector2(x, y), ink, 10)
+
+
+func _crossroads(ink: Color, body: Color, accent: Color, gold: Color) -> void:
+	i.poly([Vector2(103, 174), Vector2(133, 174), Vector2(238, 203), Vector2(341, 174),
+		Vector2(377, 174), Vector2(270, 214), Vector2(287, 240), Vector2(186, 240),
+		Vector2(204, 213)], gold)
+	i.line(Vector2(240, 28), Vector2(240, 203), ink, 24)
+	i.poly([Vector2(54, 69), Vector2(106, 27), Vector2(106, 41), Vector2(282, 41),
+		Vector2(282, 97), Vector2(106, 97), Vector2(106, 111)], accent)
+	var right := [Vector2(425, 130), Vector2(374, 88), Vector2(374, 102), Vector2(198, 102),
+		Vector2(198, 158), Vector2(374, 158), Vector2(374, 172)]
+	i.poly(right, body)
+	right.append(right.front())
+	i.path(right, ink, 6)
+	i.star(Vector2(154, 69), 20, body)
+	i.box(Rect2(284, 114, 55, 33), ink, 4)
+	i.path([Vector2(290, 120), Vector2(311, 135), Vector2(333, 120)], body, 4)
+	if _detail:
+		for y in [69, 130]:
+			i.disc(Vector2(240, y), 6, ink)
+		for x in [38, 455]:
+			_tree(x, 199, 34, ink, DARK)
+
+
+func _cable_car(ink: Color, body: Color, accent: Color, gold: Color) -> void:
+	for summit in [Vector2(75, 66), Vector2(393, 85)]:
+		i.poly([summit + Vector2(-74, 129), summit, summit + Vector2(81, 129)], RIDGE if _detail else ink)
+		i.poly([summit + Vector2(-30, 52), summit, summit + Vector2(33, 52),
+			summit + Vector2(9, 41), summit + Vector2(-8, 55)], body)
+	i.line(Vector2(12, 108), Vector2(468, 17), ink, 7)
+	i.line(Vector2(231, 64), Vector2(246, 100), ink, 12)
+	i.line(Vector2(208, 69), Vector2(253, 60), ink, 13)
+	i.box(Rect2(159, 96, 166, 108), accent, 32, ink, 7)
+	i.box(Rect2(172, 111, 140, 47), body, 12)
+	for x in [216, 267]:
+		i.line(Vector2(x, 111), Vector2(x, 156), ink, 7)
+	i.line(Vector2(171, 171), Vector2(313, 171), gold, 6)
+	if _detail:
+		i.box(Rect2(173, 99, 138, 8), ink, 4)
+		for x in [184, 232, 281]:
+			i.line(Vector2(x, 143), Vector2(x + 16, 123), RIDGE, 6)
+		i.star(Vector2(242, 186), 10, PALE)
+
+
+func _polar_sky(locked: bool, shade: Color) -> void:
+	# Two separate aurora ribbons, leaving the dark sky visible between them.
+	i.poly([Vector2(0, 37), Vector2(46, 18), Vector2(96, 23), Vector2(154, 53),
+		Vector2(204, 61), Vector2(249, 44), Vector2(313, 14), Vector2(369, 16),
+		Vector2(427, 41), Vector2(480, 34), Vector2(480, 62), Vector2(427, 73),
+		Vector2(367, 48), Vector2(319, 43), Vector2(272, 65), Vector2(209, 91),
+		Vector2(145, 78), Vector2(92, 45), Vector2(46, 42), Vector2(0, 68)],
+		shade if locked else Color("#49d9b2"))
+	i.poly([Vector2(15, 93), Vector2(72, 63), Vector2(125, 84), Vector2(186, 106),
+		Vector2(234, 104), Vector2(290, 83), Vector2(368, 61), Vector2(458, 98),
+		Vector2(383, 89), Vector2(328, 91), Vector2(274, 111), Vector2(204, 120),
+		Vector2(147, 113), Vector2(81, 86)],
+		shade if locked else Color("#c2a3fa"))
+	if _detail:
+		i.path([Vector2(8, 57), Vector2(49, 36), Vector2(93, 39), Vector2(146, 71),
+			Vector2(207, 84), Vector2(271, 59), Vector2(319, 36), Vector2(364, 42),
+			Vector2(426, 65), Vector2(474, 54)], Ink.MINT, 6)
+		for k in 7:
+			var a := Vector2(253 + k*15, 65 - mini(30, k*8))
+			i.poly([a, a - Vector2(6, 33 - k*2), a + Vector2(5, 0)], Color("#c5f3ed99"))
+		for k in 14:
+			i.star(Vector2(24 + k * 157 % 423, 14 + k * 37 % 98), 3 + k % 5, PALE, 4, 0.35)
+
+
+func _polar_station(ink: Color, body: Color, accent: Color, gold: Color) -> void:
+	i.box(Rect2(163, 166, 154, 48), accent, 6)
+	i.box(Rect2(277, 124, 18, 49), ink, 3)
+	i.poly([Vector2(138, 174), Vector2(240, 117), Vector2(342, 174)], ink)
+	i.path([Vector2(138, 172), Vector2(240, 115), Vector2(342, 172)], body, 12)
+	for x in [177, 278]:
+		i.box(Rect2(x, 182, 22, 22), gold, 4)
+	i.box(Rect2(224, 179, 32, 35), ink, 7)
+	if _detail:
+		i.line(Vector2(149, 217), Vector2(331, 217), SHADOW, 11)
+		for x in [188, 289]:
+			i.disc(Vector2(x, 193), 20, Color("#ffda664d"))
+		i.star(Vector2(240, 151), 14, gold, 4, 0.34)
+
+
 func _foreground(route: int) -> void:
-	# Short printed ripples on water, grasses in the fields, frosted pine
-	# silhouettes in the two cold scenes.
-	if route in [3, 5, 8]:
+	# Printed ripples on water, grasses in the fields, pines in cold scenes.
+	if route in [3, 5, 8, 15]:
 		for k in 8:
 			var x := 18 + k*57
 			var y := 216 + (k%3 - 1)*8
 			i.box(Rect2(x,y,31,5), REFLECTION, 3)
 			i.box(Rect2(x+17,y+9,22,4), SHADOW, 2)
-	elif route in [10, 12]:
+	elif route in [10, 12, 17, 18]:
 		for x in [15, 50, 381, 426, 453]:
 			i.poly([Vector2(x-14, 227), Vector2(x, 151 + x%33), Vector2(x+14, 227)], Ink.NAVY)
-	else:
+	elif route == 13:
+		for k in 6:
+			i.box(Rect2(32 + k * 72, 219, 54, 6), LIGHT, 3)
+	elif route != 14:
 		for x in [28, 143, 310, 424]:
 			var y: int = 220 + x%5
 			i.poly([Vector2(x-10, y-6), Vector2(x, y-1), Vector2(x+9, y-12),

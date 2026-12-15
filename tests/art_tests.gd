@@ -7,17 +7,19 @@ const Postcards = preload("res://scripts/ui/postcards.gd")
 
 # Forward the actual Ink primitives while collecting their geometry. The
 # signature ignores color, draw order and duplicate shapes. Direct CanvasItem
-# calls (background fills and arcs) still run, but do not enter the signature.
+# calls (background fills) still run, but do not enter the signature.
 class GeometryInk:
 	extends Ink
 	var shapes: Dictionary = {}
 	var bounds: Rect2
 	var outline := 0
+	var valid_mesh := true
 
 	func reset() -> void:
 		shapes.clear()
 		bounds = Rect2()
 		outline = 0
+		valid_mesh = true
 
 	func signature() -> String:
 		var keys := shapes.keys()
@@ -54,9 +56,19 @@ class GeometryInk:
 
 	func poly(points: Array, col: Color) -> void:
 		shapes[var_to_str(["poly", points])] = true
+		if Geometry2D.triangulate_polygon(PackedVector2Array(points)).is_empty():
+			valid_mesh = false
 		for p in points:
 			bounds = bounds.expand(p)
 		super.poly(points, col)
+
+	func arc(center: Vector2, radius: float, start: float, end: float, segments: int, col: Color, w: float, aa := true) -> void:
+		shapes[var_to_str(["arc", center, radius, start, end, w])] = true
+		for j in range(segments + 1):
+			var angle := lerpf(start, end, float(j) / segments)
+			var point := center + Vector2.from_angle(angle) * radius
+			bounds = bounds.merge(Rect2(point, Vector2.ZERO).grow(w * 0.5))
+		super.arc(center, radius, start, end, segments, col, w, aa)
 
 
 var checks := 0
@@ -85,8 +97,8 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	_check(station_signatures.size() == 30, "6 silhouettes + 6 × 4 station designs")
-	_check(card_signatures.size() == 24, "12 locked + 12 unlocked postcards")
-	_check(compact_signatures.size() == 24, "route-grid illustrations retain unique shapes")
+	_check(card_signatures.size() == 36, "18 locked + 18 unlocked postcards")
+	_check(compact_signatures.size() == 36, "route-grid illustrations retain unique shapes")
 	canvas.free()
 	print("Art: %d checks, %d failed. %d station and %d postcard signatures." %
 		[checks, failures, station_signatures.size(), card_signatures.size()])
@@ -130,7 +142,7 @@ func _test_drawings() -> void:
 		_station(id, 3, false)
 		_check(ink.outline > width, "stronger station border")
 		ink.high_contrast = false
-	for id in range(1, 13):
+	for id in range(1, 19):
 		for locked in [true, false]:
 			var label := "postcard %d locked=%s" % [id, locked]
 			var sig := _card(id, locked, 1.0)
@@ -159,7 +171,8 @@ func _station(id: int, stage: int, locked: bool, progress := 1.0, scale := 1.0) 
 func _card(id: int, locked: bool, scale: float) -> String:
 	ink.reset()
 	cards.draw(id, Vector2.ZERO, scale, locked)
-	_check(ink.bounds == Rect2(0, 0, 480, 240), "postcard %d bounds %s" % [id, ink.bounds])
+	_check(ink.bounds == Rect2(0, 0, 480, 240) and ink.valid_mesh,
+		"postcard %d geometry within bounds %s" % [id, ink.bounds])
 	return ink.signature()
 
 

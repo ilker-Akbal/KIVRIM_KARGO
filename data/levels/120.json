@@ -1,0 +1,13 @@
+{
+  "id": 120,
+  "size": [5, 5],
+  "start": [[1, 3], [2, 3], [2, 2], [2, 1], [1, 1], [1, 0], [0, 0]],
+  "target": [[2, 0], [3, 0], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [1, 3], [2, 3]],
+  "blocked": [],
+  "socket": null,
+  "limits": {"4": -1},
+  "title_tr": "Üç oyuk",
+  "title_en": "Three hollows",
+  "tip_tr": "Üç farklı son şekil var. Tek yönlü eklemin açtığı boşluğu izle.",
+  "tip_en": "Three final shapes work. Watch the space the one-way joint opens up."
+}

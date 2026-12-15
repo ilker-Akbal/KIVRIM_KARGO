@@ -127,6 +127,7 @@ func _geometry() -> void:
 			for dir in [-1, 1]:
 				var result := game.preview(joint, dir)
 				var context := tag + "joint %d dir %d " % [joint, dir]
+				_check(board.preview(game, joint, dir) == result, context + "display cache matches game")
 				if result.reason == "direction":
 					_check(board.marker_kind(result, start[joint]) == "direction", context + "direction marker")
 					seen.direction = true
@@ -152,6 +153,7 @@ func _geometry() -> void:
 					continue
 				valid += 1
 				_check(game.turn(joint, dir) and game.cells == result.cells, context + "preview agrees with committed cells")
+				_check(board.preview(game, joint, dir) == game.preview(joint, dir), context + "new state invalidates preview")
 				motion.begin(start, joint, dir, game.won)
 				_check(_matches(board.positions(game, motion), start), context + "first frame uses old pose")
 				motion.tick(0.125)
@@ -168,6 +170,7 @@ func _geometry() -> void:
 				motion.tick(Motion.GUARD)
 				_check(_matches(board.positions(game, motion), result.cells), context + "final pose agrees with preview")
 				_check(game.undo() and game.cells == start, context + "restore snapshot")
+				_check(board.preview(game, joint, dir) == result, context + "undo invalidates preview")
 				motion.clear()
 	_check(valid > Levels.COUNT, "both directions exercised across campaign")
 	for kind in ["direction", "overlap", "bounds", "blocked", "landing"]:

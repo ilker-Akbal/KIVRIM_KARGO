@@ -21,6 +21,13 @@ var _safe: Rect2
 var _runs: Array[Rect2] = []
 var _edges := PackedVector2Array()
 var _seams := PackedVector2Array()
+var _snapshot: Array
+var _selected := -1
+var _left := {}
+var _right := {}
+var _tile_centers := PackedVector2Array()
+var _tiles_by_kind: Array[int] = []
+var _number_sizes := PackedInt32Array()
 
 
 func _init(ink: Ink) -> void:
@@ -35,6 +42,7 @@ func layout(area: Rect2, game: Game) -> void:
 	if next != field or not is_same(game.level, _level):
 		_level = game.level
 		field = next
+		_selected = -1
 		_frame_geometry()
 	joint_centers.resize(game.cells.size() - 1)
 	for idx in joint_centers.size():
@@ -59,6 +67,14 @@ func nearest(p: Vector2) -> int:
 ## Runs of adjacent target cells let two lids close over a single irregular
 ## silhouette. Holes, notches and obstacles stay exposed throughout.
 func _frame_geometry() -> void:
+	_tile_centers.clear()
+	_tiles_by_kind.clear()
+	_number_sizes.resize(_level.start.size()-1)
+	for x in _level.size.x:
+		for y in _level.size.y:
+			var pos := Vector2i(x,y)
+			_tile_centers.append(at(pos))
+			_tiles_by_kind.append(1 if pos in _level.target else (2 if pos in _level.blocked else 0))
 	_edges.clear()
 	_seams.clear()
 	_runs.clear()
@@ -127,6 +143,17 @@ func _motion_view(points: PackedVector2Array, motion: Motion) -> Transform2D:
 	return Transform2D(0, Vector2.ONE * zoom, 0, _safe.get_center() - bounds.get_center() * zoom)
 
 
+## The board and the two turn buttons use the same immutable game snapshot.
+## A turn, undo or restart replaces cells. Keep just the current pair.
+func preview(game: Game, joint: int, dir: int) -> Dictionary:
+	if joint != _selected or not is_same(_snapshot, game.cells):
+		_snapshot = game.cells
+		_selected = joint
+		_left = game.preview(joint, -1)
+		_right = game.preview(joint, 1)
+	return _left if dir < 0 else _right
+
+
 func render(game: Game, selected: int, motion: Motion, time: float) -> void:
 	var lid := motion.lid()
 	var moving := not motion.old.is_empty()
@@ -143,7 +170,7 @@ func render(game: Game, selected: int, motion: Motion, time: float) -> void:
 		step *= view.x.x
 	if joint >= 0 and not moving and _level.id == 6 and motion.invalid.is_empty():
 		for dir in [-1, 1]:
-			if game.preview(joint, dir).valid:
+			if preview(game, joint, dir).valid:
 				_lift_arc(points[joint], points[-1], dir)
 	if moving:
 		# Grounded buttons and straps must never float above the lifted parcels.
@@ -156,7 +183,7 @@ func render(game: Game, selected: int, motion: Motion, time: float) -> void:
 		if joint >= 0:
 			if motion.invalid.is_empty():
 				for dir in [-1, 1]:
-					_preview(game.preview(joint, dir), joint, dir, false)
+					_preview(preview(game, joint, dir), joint, dir, false)
 			else:
 				_preview(motion.invalid, joint, motion.direction, true)
 		_destination(game)
@@ -182,7 +209,14 @@ func _segment(points: PackedVector2Array, first: int, last: int, joint: int, mot
 		var accent := motion.accent() if focus else 0.0
 		if teach and idx == 1:
 			accent = 0.55 + 0.45 * sin(time * 4.4)
-		_joint(points[idx].lerp(points[idx+1], 0.5), idx, focus, accent)
+		_number_sizes[idx] = _joint(points[idx].lerp(points[idx+1], 0.5), idx, focus, accent)
+	# Draw the numerals in one font pass instead of alternating the atlas
+	# and the font texture at each joint.
+	var ink := Color("#071d35") if i.high_contrast else Ink.NAVY
+	for idx in range(maxi(0, first - 1), last):
+		var fs := _number_sizes[idx]
+		if fs > 0:
+			i.label(str(idx + 1), points[idx].lerp(points[idx+1], 0.5), fs, ink, 1000, fs * 1.26)
 
 
 func _lift_arc(pivot: Vector2, end: Vector2, direction: int) -> void:
@@ -203,23 +237,22 @@ func _tiles(pack: float) -> void:
 	i.box(Rect2(field.position - Vector2(18, 22), field.size + Vector2(36, 33)), Ink.SAND, 37)
 	for run in _runs:
 		i.c.draw_rect(run.grow(0.4), Color("#89d6bb") if pack > 0 else Ink.MINT)
-	for x in _level.size.x:
-		for y in _level.size.y:
-			var cell := Vector2i(x, y)
-			var p := at(cell)
-			var tile := Rect2(p - Vector2.ONE * step * 0.5, Vector2.ONE * step)
-			if cell in _level.target:
-				i.box(tile.grow(-4), Color("#a9ebd3") if hc else Color("#cff0e1"), step * 0.14)
-			elif cell in _level.blocked:
-				var edge := Ink.NAVY if hc else Color("#917465")
-				i.box(tile.grow(-4), Color("#e2cebb"), step * 0.15, edge, 4 if hc else 3)
-				i.icon("blocked", p, step * 0.44, edge)
-				for sign_x in [-1, 1]:
-					for sign_y in [-1, 1]:
-						i.disc(p + Vector2(sign_x, sign_y) * step * 0.317, step * 0.028, edge)
-			else:
-				i.box(tile.grow(-3.1), Ink.WHITE, step * 0.135)
-				i.disc(p, 3.5, Color("#e4d6bf"))
+	var size := Vector2.ONE * step
+	for idx in _tile_centers.size():
+		var p := _tile_centers[idx]
+		var tile := Rect2(p - size * 0.5, size)
+		if _tiles_by_kind[idx] == 1:
+			i.c.draw_texture_rect_region(Ink.MASK, tile.grow(-4), Ink.TILE, Color("#a9ebd3") if hc else Color("#cff0e1"))
+		elif _tiles_by_kind[idx] == 2:
+			var edge := Ink.NAVY if hc else Color("#917465")
+			i.box(tile.grow(-4), Color("#e2cebb"), step * 0.15, edge, 4 if hc else 3)
+			i.icon("blocked", p, step * 0.44, edge)
+			for sign_x in [-1, 1]:
+				for sign_y in [-1, 1]:
+					i.disc(p + Vector2(sign_x, sign_y) * step * 0.317, step * 0.028, edge)
+		else:
+			i.c.draw_texture_rect_region(Ink.MASK, tile.grow(-3.1), Ink.TILE, Ink.WHITE)
+			i.disc(p, 3.5, Color("#e4d6bf"))
 	var frame_color := Color("#005244") if hc else Ink.TEAL
 	var width := (9.0 if hc else 6.5) + 4.0 * smoothstep(0.0, 0.11, pack)
 	i.c.draw_multiline(_edges, frame_color, width)
@@ -333,7 +366,7 @@ func _strap(a: Vector2, b: Vector2, active: bool) -> void:
 		i.c.draw_dashed_line(start + seam, end + seam, Ink.WHITE, step * 0.021, step * 0.052)
 
 
-func _joint(p: Vector2, idx: int, selected: bool, accent: float) -> void:
+func _joint(p: Vector2, idx: int, selected: bool, accent: float) -> int:
 	var r := clampf(step * 0.246, 19, 35)
 	var ink := Color("#071d35") if i.high_contrast else Ink.NAVY
 	if selected or accent > 0:
@@ -349,8 +382,8 @@ func _joint(p: Vector2, idx: int, selected: bool, accent: float) -> void:
 	var limit: int = _level.limits.get(str(idx), 0)
 	if limit != 0:
 		i.icon("right" if limit == 1 else "left", p, r * 1.18, ink)
-	else:
-		i.label(str(idx + 1), p, roundi(r * 1.16), ink, 1000, r * 1.46)
+		return 0
+	return roundi(r * 1.16)
 
 
 func _turn_color(dir: int) -> Color:
@@ -414,11 +447,9 @@ func _preview(result: Dictionary, joint: int, dir: int, failed: bool) -> void:
 			var r := Rect2(p - Vector2.ONE * half, Vector2.ONE * 2 * half)
 			i.box(r, Color(edge, opacity), step * 0.162, edge, 6 if bad or failed else (5 if i.high_contrast else 3))
 			if kind == "overlap":
-				# Preserve the anchor's lock, including on an invalid preview.
-				if cell == _level.start[0]:
-					_conflict(p + Vector2(-0.235, 0.235) * step, radius * 0.78)
-				else:
-					_conflict(p, radius * 1.04)
+				# Reserve the top right for the destination and the diagonal
+				# for turn arrows. Keep the lock and parcel label readable.
+				_conflict(p + Vector2(-0.235, 0.235) * step, radius * 0.78)
 			elif kind == "blocked":
 				# Retain the tile's bolted corners and cross.
 				i.icon("blocked", p, radius * 2.27, Ink.DANGER)

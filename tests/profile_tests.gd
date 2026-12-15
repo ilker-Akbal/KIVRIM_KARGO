@@ -26,9 +26,11 @@ func _run() -> void:
 	_check(_test_upgrade(path), "completed the v0.1.0 upgrade test")
 	_check(_test_v2(path), "completed the v0.2.0 upgrade test")
 	_check(_test_v3(path), "completed the v0.3.0 upgrade test")
-	_check(_test_accessibility(path), "completed the v4 preferences test")
-	_check(_test_economy(path), "completed the 108-stamp campaign")
-	_check(_test_meta_recovery(path), "completed the station recovery test")
+	_check(_test_accessibility(path), "completed the preferences test")
+	_check(_test_v4(path), "completed the v0.4.0 upgrade test")
+	_check(_test_economy(path), "completed the 162-stamp campaign")
+	_check(_test_meta_recovery(path), "completed the cosmetic recovery test")
+	_check(_test_mixed_purchases(path), "completed the mixed purchases test")
 	_check(_test_audio(), "completed the audio test")
 	for suffix in ["", ".bak", ".tmp", ".bak.tmp"]:
 		if FileAccess.file_exists(path + suffix):
@@ -49,6 +51,7 @@ func _test_progress(path: String) -> bool:
 	profile.load_data()
 	_check(profile.unlocked == 1 and profile.completed.is_empty(), "fresh campaign")
 	_check(profile.earned == 0 and profile.spent == 0 and profile.balance == 0, "no free stamps")
+	_check(profile.plates.is_empty() and not profile.buy_plate(13), "fresh profile has no plates")
 	_check(not profile.upgrade(1, 1), "insufficient balance")
 	_check(profile.language == "tr" and profile.sound and profile.animations, "default settings")
 	_check(_default_preferences(profile), "clean install defaults")
@@ -131,7 +134,8 @@ func _test_upgrade(path: String) -> bool:
 	_check(profile.complete(16, 8) and profile.unlocked == 17, "unlock 17 by winning level 16")
 	_check(profile.save(), "write upgraded save")
 	var upgraded: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	_check(upgraded.version == 4 and upgraded.unlocked == 17, "direct v1 to v4 migration")
+	_check(upgraded.version == 5 and upgraded.unlocked == 17 and upgraded.plates.is_empty(),
+		"direct v1 to v5 migration")
 	_check(upgraded.best == original.best, "records retained when continuing a partial v1 game")
 
 	_write(path, complete)
@@ -151,7 +155,7 @@ func _test_upgrade(path: String) -> bool:
 	_check(reloaded.unlocked == 18 and reloaded.completed == range(1, 18), "continued save reload")
 	_check(reloaded.best["17"] == 9 and reloaded.best["16"] == 8, "old and new records coexist")
 	_check(reloaded.language == "en" and not reloaded.animations and not reloaded.sound,
-		"old settings after v4 save")
+		"old settings after v5 save")
 	_check(_default_preferences(reloaded), "v1 gets default volume and accessibility")
 	_check(reloaded.balance == 17 and reloaded.earned == 17, "no repeat v1 reward")
 
@@ -198,7 +202,8 @@ func _test_v2(path: String) -> bool:
 	_check(profile.complete(54, 100) and profile.earned == 54, "v2 replay awards nothing")
 	_check(profile.save(), "persist v2 migration")
 	var migrated: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-	_check(migrated.version == 4 and migrated.best == old.best, "all v2 records migrated")
+	_check(migrated.version == 5 and migrated.best == old.best and migrated.plates.is_empty(),
+		"all v2 records migrated")
 	_check(migrated.stages.size() == 6 and migrated.stages.all(func(value): return value == 0),
 		"v2 has no purchases")
 	_check(profile.upgrade(3, 1) and profile.balance == 51, "legacy stamps spendable out of order")
@@ -231,7 +236,7 @@ func _test_v3(path: String) -> bool:
 		var profile := Profile.new(path)
 		profile.load_data()
 		_check(FileAccess.get_file_as_string(path) == source, "v3 load is non-destructive")
-		_check(profile.completed == range(1, count + 1) and profile.unlocked == mini(108, count + 1),
+		_check(profile.completed == range(1, count + 1) and profile.unlocked == count + 1,
 			"v3 campaign progress")
 		_check(profile.stages == expected and profile.earned == count and profile.spent == spent
 			and profile.balance == count - spent, "v3 purchases and balance")
@@ -244,10 +249,10 @@ func _test_v3(path: String) -> bool:
 		_check(not profile.upgrade(1, expected[0]), "v3 duplicate purchase rejected")
 		_check(profile.complete(count, 123) and profile.balance == count - spent, "no repeat payout")
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
-		_check(data.version == 4 and data.stages == old.stages and data.best == old.best,
+		_check(data.version == 5 and data.stages == old.stages and data.best == old.best and data.plates.is_empty(),
 			"v3 records and stages serialized identically")
 		profile.load_data()
-		_check(profile.balance == count - spent and profile.stages == expected, "v4 reload after v3")
+		_check(profile.balance == count - spent and profile.stages == expected, "v5 reload after v3")
 		_write(path, source.replace('"version": 3', '"version": 4'))
 		_write(path + ".bak", source)
 		profile.load_data()
@@ -291,15 +296,65 @@ func _test_accessibility(path: String) -> bool:
 	_write(path, JSON.stringify(data))
 	profile.load_data()
 	_check(profile.text_size == 2 and profile.high_contrast and profile.master_volume == 62
-		and profile.effects_volume == 37 and profile.balance == 39, "v4 preferences covered by checksum")
+		and profile.effects_volume == 37 and profile.balance == 39, "v5 preferences covered by checksum")
+	return true
+
+
+func _test_v4(path: String) -> bool:
+	# The b9c0c2e Windows PCK replayed the known solutions, completed the
+	# levels and bought station upgrades. Both 107 and 108 stored unlocked=108.
+	for count in [54, 107, 108]:
+		var source := FileAccess.get_file_as_string("res://tests/fixtures/profile-v4-%03d.json" % count)
+		var old: Dictionary = JSON.parse_string(source)
+		var spent: int = {54: 12, 107: 57, 108: 60}[count]
+		_write(path, source)
+		_write(path + ".bak", source)
+		var profile := Profile.new(path)
+		profile.load_data()
+		_check(FileAccess.get_file_as_string(path) == source, "v4 read leaves source unchanged")
+		_check(profile.earned == count and profile.unlocked == count + 1, "v4 next level after %d" % count)
+		_check(profile.last_route == ceili(count / 9.0), "recent route defaults to last delivered route on migration")
+		_check(profile.spent == spent and profile.balance == count - spent, "v4 station costs")
+		_check(profile.plates.is_empty() and not profile.buy_plate(13), "v4 stamps cannot bypass route 13")
+		_check(profile.card_unlocked(12) == (count == 108) and profile.route_unlocked(13) == (count == 108)
+			and not profile.card_unlocked(13), "route 13 opens precisely at 108 wins")
+		_check(profile.complete(count, 100) and profile.earned == count, "v4 replay has no new reward")
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		_check(data.version == 5 and data.plates.is_empty() and data.stages == old.stages
+			and data.completed == old.completed and data.best == old.best, "v4 scores and purchases serialized")
+		var invalid := data.duplicate()
+		invalid.last_route = ceili(data.unlocked / 9.0) + 1
+		_check(Profile._normalize(invalid).is_empty(), "recent route cannot open a future sheet")
+		profile = Profile.new(path)
+		profile.load_data()
+		_check(profile.language == old.language and profile.sound == old.sound
+			and profile.master_volume == old.master_volume and profile.effects_volume == old.effects_volume,
+			"v4 language, mute and independent volumes")
+		_check(profile.animations == old.animations and profile.text_size == old.text_size
+			and profile.high_contrast == old.high_contrast, "v4 display settings")
+		_check(profile.spent == spent and profile.earned == count, "v5 reload after v4")
+		if count == 107:
+			_check(not profile.complete(109, 10) and profile.complete(108, 12) and profile.unlocked == 109,
+				"pending v4 final level cannot be skipped")
+		elif count == 108:
+			_check(profile.complete(109, 10) and profile.balance == 49 and profile.route_progress(13) == 1,
+				"v4 winner proceeds immediately to 109")
+		_write(path, source.replace('"version": 4', '"version": 5'))
+		_write(path + ".bak", source)
+		profile.load_data()
+		_check(profile.balance == count - spent and profile.unlocked == count + 1,
+			"recover a v4 backup under the old cap")
 	return true
 
 
 func _test_economy(path: String) -> bool:
 	var profile := Profile.new(path)
-	_check(not profile.route_unlocked(0) and not profile.route_unlocked(13), "route bounds")
+	_check(Profile.ROUTE_COUNT == 18 and Profile.ROUTE_SIZE == 9 and not profile.route_unlocked(0)
+		and not profile.route_unlocked(19), "18 routes of nine levels")
+	_check(Profile.COSTS == [3, 6, 9] and Profile.PLATE_COUNT == 6 and Profile.PLATE_COST == 9,
+		"station and plate prices")
 	_check(not profile.station_unlocked(0) and not profile.station_unlocked(7), "station bounds")
-	for route in range(1, 13):
+	for route in range(1, 19):
 		_check(profile.route_unlocked(route) and profile.route_progress(route) == 0, "empty open route")
 		_check(not profile.route_unlocked(route + 1), "next route locked at entry")
 		for step in range(1, 10):
@@ -307,10 +362,25 @@ func _test_economy(path: String) -> bool:
 			_check(profile.complete(id, id), "win %d" % id)
 			_check(profile.earned == id and profile.route_progress(route) == step, "one stamp %d" % id)
 			_check(profile.card_unlocked(route) == (step == 9), "card threshold %d" % id)
-			_check(profile.route_unlocked(route + 1) == (step == 9 and route < 12), "next route %d" % id)
+			_check(profile.route_unlocked(route + 1) == (step == 9 and route < 18), "next route %d" % id)
+			if route >= 13 and step == 8:
+				_check(profile.balance == 8 and not profile.buy_plate(route)
+					and not profile.plate_owned(route), "eight stamps cannot buy the plate")
 		profile.load_data() # Result animation may not have started before closing.
 		_check(profile.card_unlocked(route) and profile.earned == route * 9, "award survives exit")
-		_check(profile.complete(route * 9, 111) and profile.earned == route * 9, "no duplicate route award")
+		_check(profile.complete(route * 9, 200) and profile.earned == route * 9, "no duplicate route award")
+		if route >= 13:
+			_check(profile.plate_unlocked(route) and profile.balance == 9 and not profile.plate_owned(route),
+				"route grants eligibility, not ownership")
+			_check(not profile.buy_plate(12) and not profile.buy_plate(route + 1), "route gate and bounds")
+			_check(profile.buy_plate(route) and profile.balance == 0 and profile.spent == route * 9,
+				"plate costs exactly nine")
+			profile = Profile.new(path)
+			profile.load_data()
+			_check(profile.plate_owned(route) and not profile.buy_plate(route) and profile.balance == 0,
+				"purchases persist after relaunch")
+			_check(profile.unlocked == mini(route * 9 + 1, 162), "plates have no effect on progression")
+			continue
 		var station := ceili(route / 2.0)
 		if route % 2:
 			_check(not profile.upgrade(station, 1) and profile.balance == 9, "one route insufficient")
@@ -331,10 +401,13 @@ func _test_economy(path: String) -> bool:
 			_check(profile.balance == before - cost and profile.stages[station - 1] == target,
 				"purchase survives exit")
 			_check(not profile.upgrade(station, target), "duplicate after reload rejected")
-			_check(profile.unlocked == mini(route * 9 + 1, 108), "cosmetics never alter level locks")
-	_check(profile.earned == 108 and profile.spent == 108 and profile.balance == 0, "108 stamps in and out")
-	_check(profile.stages == [3, 3, 3, 3, 3, 3] and profile.best.size() == 108, "full collection")
-	_check(not profile.complete(109, 1) and profile.complete(108, 8) and profile.balance == 0, "campaign cap")
+			_check(profile.unlocked == route * 9 + 1, "cosmetics never alter level locks")
+		if route == 12:
+			_check(profile.earned == 108 and profile.spent == 108 and profile.balance == 0
+				and profile.stages == [3, 3, 3, 3, 3, 3], "six complete stations cost 108")
+	_check(profile.earned == 162 and profile.spent == 162 and profile.balance == 0, "162 stamps in and out")
+	_check(profile.plates == range(13, 19) and profile.spent - 108 == 54, "six plates cost 54")
+	_check(not profile.complete(163, 1) and profile.complete(162, 8) and profile.balance == 0, "campaign cap")
 	return true
 
 
@@ -346,20 +419,30 @@ func _test_meta_recovery(path: String) -> bool:
 		"no redundant financial fields")
 	_write(path + ".bak", "[]")
 	profile.load_data()
-	_check(profile.spent == 108 and profile.earned == 108, "invalid backup ignored")
+	_check(profile.spent == 162 and profile.earned == 162, "invalid backup ignored")
 	_check(profile.save(), "repair invalid backup")
 	for bad in [null, [], [0], [4, 0, 0, 0, 0, 0], [-1, 0, 0, 0, 0, 0],
 			[0.5, 0, 0, 0, 0, 0], ["1", 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]]:
 		record.stages = bad
 		_check(Profile._normalize(record).is_empty(), "malformed stages rejected")
+	record = JSON.parse_string(good)
+	for bad in [null, "13", [12], [19], [13.5], ["13"], [13, 13], [14, 13], [13, 14, 15, 16, 17, 18, 19]]:
+		record.plates = bad
+		_check(Profile._normalize(record).is_empty(), "malformed plates rejected")
+	record.plates = []
+	_write(path, JSON.stringify(record))
+	profile.load_data()
+	_check(profile.plates == range(13, 19) and profile.balance == 0, "plate ownership protected by checksum")
+	record = JSON.parse_string(good)
 	record.stages = [0, 0, 0, 0, 0, 0]
 	_write(path, JSON.stringify(record))
 	profile.load_data()
-	_check(profile.earned == 108 and profile.spent == 108 and profile.balance == 0,
+	_check(profile.earned == 162 and profile.spent == 162 and profile.balance == 0,
 		"tampering cannot reset purchases, recover from mirror")
 	_write(path + ".bak", "{")
 	profile.load_data()
-	_check(profile.earned == 0 and profile.spent == 0 and profile.stages == [0, 0, 0, 0, 0, 0],
+	_check(profile.earned == 0 and profile.spent == 0 and profile.stages == [0, 0, 0, 0, 0, 0]
+		and profile.plates.is_empty(),
 		"two corrupt records reset safely")
 	_check(profile.complete(1, 1), "restart clean campaign")
 	record = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -370,6 +453,36 @@ func _test_meta_recovery(path: String) -> bool:
 	profile._path = path.path_join("unwritable.json")
 	_check(not profile.upgrade(1, 1) and profile.balance == 54 and profile.stages[0] == 0,
 		"failed purchase write leaves stage and balance unchanged")
+	return true
+
+
+func _test_mixed_purchases(path: String) -> bool:
+	_write(path, FileAccess.get_file_as_string("res://tests/fixtures/profile-v4-108.json"))
+	var profile := Profile.new(path)
+	profile.load_data()
+	_check(profile.save(), "v4 player with unused stamps")
+	var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	record.plates = [13]
+	_check(Profile._normalize(record).is_empty(), "enough stamps cannot authorize an incomplete route")
+	for id in range(109, 127):
+		if not profile.complete(id, 10):
+			return false
+	_check(profile.balance == 66 and profile.buy_plate(14) and profile.balance == 57, "later plate first")
+	var before := FileAccess.get_file_as_string(path)
+	_check(not profile.buy_plate(14) and FileAccess.get_file_as_string(path) == before and profile.balance == 57,
+		"duplicate with sufficient funds leaves disk and balance intact")
+	var failed := Profile.new(path)
+	failed.load_data()
+	failed._path = path.path_join("unwritable.json")
+	_check(not failed.buy_plate(13) and failed.plates == [14] and failed.balance == 57,
+		"failed plate write leaves ownership and balance unchanged")
+	_check(profile.upgrade(2, 3) and profile.buy_plate(13) and profile.balance == 39,
+		"station and plate purchases interleave")
+	profile.load_data()
+	_check(profile.stages[1] == 3 and profile.plates == [13, 14] and profile.spent == 87,
+		"both purchase types persist in canonical order")
+	_check(not profile.buy_plate(14) and profile.complete(126, 8) and profile.balance == 39,
+		"no repeat purchase or replay payout after reload")
 	return true
 
 

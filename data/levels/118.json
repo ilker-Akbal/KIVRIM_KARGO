@@ -1,0 +1,13 @@
+{
+  "id": 118,
+  "size": [6, 4],
+  "start": [[1, 1], [2, 1], [3, 1], [3, 2], [4, 2], [4, 3], [3, 3]],
+  "target": [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2], [2, 2], [0, 3], [1, 3]],
+  "blocked": [],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Vadi girişi",
+  "title_en": "Valley entrance",
+  "tip_tr": "Sol duvara yaslanmadan önce sağdaki boşluğu nasıl kullanabilirsin?",
+  "tip_en": "How can you use the space on the right before settling against the left wall?"
+}

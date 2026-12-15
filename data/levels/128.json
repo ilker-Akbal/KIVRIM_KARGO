@@ -1,0 +1,14 @@
+{
+  "id": 128,
+  "size": [6, 5],
+  "start": [[1, 3], [1, 2], [1, 1], [2, 1], [3, 1], [4, 1], [4, 0], [3, 0]],
+  "target": [[1, 1], [3, 1], [5, 1], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3]],
+  "blocked": [[0, 2]],
+  "socket": [5, 2],
+  "limits": {},
+  "entry": [0, 1],
+  "title_tr": "Sazlık",
+  "title_en": "Reed beds",
+  "tip_tr": "Üç ayrı şekille en az hamlede bitirebilirsin. Yıldıza alttan yaklaş.",
+  "tip_en": "Three shapes tie for the shortest delivery. Approach the star from below."
+}

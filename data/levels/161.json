@@ -1,0 +1,13 @@
+{
+  "id": 161,
+  "size": [6, 5],
+  "start": [[1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [5, 2], [4, 2], [3, 2]],
+  "target": [[1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2], [1, 3], [3, 3], [1, 4], [2, 4], [3, 4]],
+  "blocked": [[4, 1]],
+  "socket": null,
+  "limits": {"3": 1},
+  "title_tr": "Şafak çizgisi",
+  "title_en": "Daybreak",
+  "tip_tr": "Tek yönlü eklem aceleye gelmez. Önce iki ucun da dönebileceği alan ara.",
+  "tip_en": "Take your time with the one-way joint. Look for space to swing both ends."
+}

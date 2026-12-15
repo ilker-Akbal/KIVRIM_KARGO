@@ -1,0 +1,14 @@
+{
+  "id": 159,
+  "size": [5, 6],
+  "start": [[1, 1], [2, 1], [2, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]],
+  "target": [[1, 0], [2, 0], [3, 0], [4, 0], [1, 1], [2, 1], [4, 1], [2, 2], [3, 2], [4, 2], [2, 3], [3, 3]],
+  "blocked": [[0, 3]],
+  "socket": [3, 2],
+  "limits": {"2": 1},
+  "entry": [1, 0],
+  "title_tr": "Gece mavisi",
+  "title_en": "Midnight blue",
+  "tip_tr": "Yıldız ortada. Son bağlantıyı sağdan kurmak için hangi dönüşe yer açmalısın?",
+  "tip_en": "The star is near the centre. Which turn will let you approach it from the right?"
+}

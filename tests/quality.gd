@@ -2,18 +2,25 @@ extends RefCounted
 ## Offline design analysis over Solver.solve(..., true). Graph edges are legal
 ## turns, terminal nodes have no successors, and distances include all goals.
 const Rules = preload("res://scripts/core/rules.gd")
-const BASE := 54
+const Solver = preload("res://scripts/core/solver.gd")
+const V2_COUNT := 54
+const BASE := 108
 
 var rows := PackedStringArray()
+var starts := PackedStringArray()
+var constraints := PackedStringArray()
 var routes := {}
 var new_moves := 0
 var new_states := 0
 var final_path := []
-var _final_note := ""
+var _final_notes := PackedStringArray()
 var choice_count := 0
 var first_count := 0
 var independent_count := 0
 var order_count := 0
+var tip_first := PackedStringArray()
+var middle_first := PackedStringArray()
+var multiple_shapes := PackedStringArray()
 var v2_first := 0
 var v2_order := 0
 var v2_choices := 0
@@ -24,8 +31,11 @@ var directed_changes := 0
 var risk_ok := true
 var temptations := PackedStringArray()
 var retreats := PackedStringArray()
+var monotone := PackedStringArray()
+var keep_inside := PackedStringArray()
 var unavoidable := PackedStringArray()
 var example := ""
+var _parcel_example := ""
 var risks := PackedStringArray()
 var layouts := {}
 var chains := {}
@@ -61,9 +71,9 @@ static func _chain_key(cells: Array) -> String:
 	return _canonical(direct, reflected)
 
 
-func unique_new_chains() -> bool:
-	for group in chains.values():
-		if group.size() > 1 and int(group[-1]) > 16:
+static func unique_since(groups: Dictionary, last_old: int) -> bool:
+	for group in groups.values():
+		if group.size() > 1 and int(group[-1]) > last_old:
 			return false
 	return true
 
@@ -79,6 +89,8 @@ static func _pairs(groups: Dictionary) -> String:
 ## Level IDs are recorded in increasing order. Collapse consecutive runs
 ## so the report can give exact membership without listing dozens of IDs.
 static func _ranges(ids: PackedStringArray) -> String:
+	if ids.is_empty():
+		return "yok"
 	var segments := PackedStringArray()
 	var start := 0
 	for j in ids.size():
@@ -299,6 +311,53 @@ static func _relaxed(level: Dictionary, graph: Array) -> Dictionary:
 	return {"cost": cost, "excluded": excluded}
 
 
+## Changing legal moves requires a new search. Changing only the star rule
+## can be checked on existing states, since it can only end a game earlier.
+static func _without(level: Dictionary, key: String) -> int:
+	var relaxed := level.duplicate()
+	if key == "blocked":
+		relaxed.blocked = []
+	else:
+		relaxed.limits = level.limits.duplicate()
+		relaxed.limits.erase(key)
+	var answer := Solver.solve(relaxed)
+	if answer.complete and answer.verified:
+		return answer.path.size()
+	return -1
+
+
+func constraint_effects(level: Dictionary, result: Dictionary) -> bool:
+	var normal: int = result.path.size()
+	var free := "–"
+	var no_star := "–"
+	var limits := PackedStringArray()
+	if not level.blocked.is_empty():
+		var cost := _without(level, "blocked")
+		if cost < 0 or cost >= normal:
+			return false
+		free = str(cost)
+	for key in level.limits:
+		var cost := _without(level, key)
+		if cost < 0 or cost >= normal:
+			return false
+		limits.append("%s → %d" % [_step(Vector2i(int(key), level.limits[key])), cost])
+	if level.socket != Rules.NO_SOCKET:
+		var relaxed := level.duplicate()
+		relaxed.socket = Rules.NO_SOCKET
+		relaxed.entry = Vector2i.ZERO
+		for state in result.graph:
+			if Rules.won(relaxed, state.cells):
+				if state.path.size() >= normal or not Solver.replay(relaxed, state.path):
+					return false
+				no_star = str(state.path.size())
+				break
+		if no_star == "–":
+			return false
+	constraints.append("| %03d | %d | %s | %s | %s |" % [
+		level.id, normal, free, ", ".join(limits) if not limits.is_empty() else "–", no_star])
+	return true
+
+
 ## Compare the visible "inside" counter immediately after each opening.
 ## Count a misleading choice only if it beats *every* optimal opening on this
 ## indicator yet incurs a strictly longer shortest route.
@@ -317,7 +376,7 @@ func _inside_test(level: Dictionary, graph: Array) -> bool:
 		return false
 	if level.id > BASE:
 		temptations.append("%03d" % level.id)
-		if example.is_empty() or (level.id >= 82 and level.id <= 90):
+		if example.is_empty() or level.id == 144:
 			example = "%03d. bölümde %s ile %d paket içeride ve toplam %d hamle gerekiyor. " % [
 				level.id, _step(bad.move), bad.inside, bad.cost]
 			example += "%s ile %d paket içeride kalıyor ve çözüm %d hamle sürüyor." % [
@@ -325,58 +384,117 @@ func _inside_test(level: Dictionary, graph: Array) -> bool:
 	return true
 
 
-## Restrict traversal to turns that never reduce the number of parcels in
-## the target. If no win is reachable, *every* solution requires a retreat.
-static func _needs_retreat(target: Array, graph: Array) -> bool:
+## Search the complete graph, including longer routes. One test preserves the
+## count at every turn. The stricter test tracks the individual parcel indices,
+## catching swaps that put a different parcel inside while another exits.
+static func no_exit_path(target: Array, graph: Array, by_parcel: bool) -> Array:
 	var pending := [0]
-	var seen := {0: true}
-	while not pending.is_empty():
-		var node: Dictionary = graph[pending.pop_back()]
+	var paths := {0: []}
+	var head := 0
+	while head < pending.size():
+		var index: int = pending[head]
+		head += 1
+		var node: Dictionary = graph[index]
 		if node.distance == 0:
-			return false
+			return paths[index]
 		var current := _inside(target, node.cells)
-		for child in node.next.values():
-			if not seen.has(child) and _inside(target, graph[child].cells) >= current:
-				seen[child] = true
-				pending.append(child)
-	return true
+		for move in node.next:
+			var child: int = node.next[move]
+			if paths.has(child):
+				continue
+			var cells: Array = graph[child].cells
+			if _inside(target, cells) < current:
+				continue
+			if by_parcel:
+				var lost := false
+				for i in cells.size():
+					if node.cells[i] in target and cells[i] not in target:
+						lost = true
+						break
+				if lost:
+					continue
+			paths[child] = paths[index] + [move]
+			pending.append(child)
+	# Every campaign level is checked to start unsolved.
+	return []
 
 
-func _route(level: Dictionary, result: Dictionary, d: Dictionary, misleading: bool) -> void:
+static func _cell(point: Vector2i) -> String:
+	return String.chr(65 + point.x) + str(point.y + 1)
+
+
+static func _cells(points: Array) -> String:
+	var labels := PackedStringArray()
+	for point in points:
+		labels.append(_cell(point))
+	return " ".join(labels) if not labels.is_empty() else "–"
+
+
+func _start_row(level: Dictionary, costs: Vector2i) -> void:
+	var last := "–" if level.socket == Rules.NO_SOCKET else _cell(level.socket)
+	if level.entry != Vector2i.ZERO:
+		last = _cell(level.socket + level.entry) + "→" + last
+	var limits := PackedStringArray()
+	for key in level.limits:
+		limits.append(_step(Vector2i(int(key), level.limits[key])))
+	limits.sort()
+	starts.append("| [%03d](../data/levels/%02d.json) | %d×%d | %s | %d/%d | %s | %s | %s | %s | %s |" % [
+		level.id, level.id, level.size.x, level.size.y, _cells(level.start),
+		_inside(level.target, level.start), level.start.size(), _cells(level.blocked),
+		" ".join(limits) if not limits.is_empty() else "–", last,
+		str(costs.x) if costs.x else "yok", str(costs.y) if costs.y else "yok"])
+
+
+## Classify a forced starting region only when *every* optimal opening
+## uses the last joint or the middle joint(s), respectively.
+func _opening_region(id: int, graph: Array) -> void:
+	var tip := true
+	var middle := true
+	var last: int = graph[0].cells.size() - 2
+	for move in graph[0].next:
+		if graph[graph[0].next[move]].distance + 1 == graph[0].distance:
+			tip = tip and move.x == last
+			middle = middle and absi(move.x * 2 - last) <= 1
+	if tip:
+		tip_first.append("%03d" % id)
+	if middle:
+		middle_first.append("%03d" % id)
+
+
+func _route(level: Dictionary, result: Dictionary, d: Dictionary, misleading: bool, costs: Vector2i) -> void:
 	var number := ceili(level.id / 9.0)
 	var cost: int = result.path.size()
 	if not routes.has(number):
-		routes[number] = {"low": cost, "high": cost, "states": 0, "choices": 0, "misleading": 0,
-			"retreats": 0, "arrows": 0, "shapes": 0, "order": 0}
+		routes[number] = {"count": 0, "low": cost, "high": cost, "states": 0, "choices": 0,
+			"misleading": 0, "retreats": 0, "keep": 0, "arrows": 0, "shapes": 0, "order": 0}
 	var row: Dictionary = routes[number]
+	row.count += 1
 	row.low = mini(row.low, cost)
 	row.high = maxi(row.high, cost)
 	row.states += result.explored
-	new_moves += cost
-	new_states += result.explored
 	row.choices += int(not d.choice.is_empty())
 	row.misleading += int(misleading)
 	row.arrows += int(level.entry != Vector2i.ZERO)
 	row.shapes += int(result.silhouettes > 1)
 	row.order += int(not d.order.is_empty())
-	if _needs_retreat(level.target, result.graph):
-		row.retreats += 1
-		retreats.append("%03d" % level.id)
+	row.retreats += int(costs.x == 0)
+	row.keep += int(costs.y > 0)
 
 
 func _route_table() -> String:
 	var lines := PackedStringArray()
 	for number in routes:
 		var row: Dictionary = routes[number]
-		lines.append("| %02d · %03d–%03d | %d–%d | %d | %d | %d | %d | %d | %d | %d |" % [
+		lines.append("| %02d · %03d–%03d | %d–%d | %d | %d | %d | %d | %d | %d | %d | %d |" % [
 			number, number * 9 - 8, number * 9, row.low, row.high, row.states,
-			row.choices, row.misleading, row.retreats, row.order, row.arrows, row.shapes])
+			row.choices, row.misleading, row.retreats, row.keep, row.order, row.arrows, row.shapes])
 	return "\n".join(lines)
 
 
 ## Construct an alternative delivery by taking a different optimal first
 ## joint and then following the exact reverse costs. Core tests replay it.
-func _finale(result: Dictionary, relaxed: String) -> void:
+func _finale(level: Dictionary, result: Dictionary, relaxed: String) -> void:
+	final_path = []
 	var graph: Array = result.graph
 	var first: Vector2i = result.path[0]
 	var index := 0
@@ -394,13 +512,16 @@ func _finale(result: Dictionary, relaxed: String) -> void:
 			break
 		if index == previous:
 			return
-	_final_note = "**108 · Son yıldız.** İlk hamlelerin toplam maliyeti %s. " % _opening(graph, 1)
-	_final_note += "Tablodaki %s açılışına ek olarak %s dizisi de %d hamlede kazanıyor. " % [
+	var note := "**%03d · %s.** İlk hamlelerin toplam maliyeti %s. " % [
+		level.id, level.title_tr, _opening(graph, 1)]
+	note += "Tablodaki %s açılışına ek olarak %s dizisi de %d hamlede kazanıyor. " % [
 		_step(first), " ".join(labels), final_path.size()]
-	_final_note += "İki yol da oyun kodunda oynatıldı. Yön koşulu kaldırılırsa %s hamle yeterli." % relaxed
+	note += "İki yol da oyun kodunda oynatıldı. Yön koşulu kaldırılırsa %s hamle yeterli." % relaxed
+	_final_notes.append(note)
 
 
-func record(level: Dictionary, result: Dictionary, layout: String, frame: String, goal: String) -> void:
+func record(level: Dictionary, result: Dictionary, layout: String, frame: String, goal: String,
+		no_loss: Array, no_exit: Array) -> void:
 	var id: int = level.id
 	var graph: Array = result.graph
 	var initial := _opening(graph, 1)
@@ -415,31 +536,50 @@ func record(level: Dictionary, result: Dictionary, layout: String, frame: String
 	var d := _decisions(graph, result.path)
 	if d.repeats and not _without_repeats(graph):
 		unavoidable.append("%03d" % id)
+	var misleading := _inside_test(level, graph)
+	var costs := Vector2i(no_loss.size(), no_exit.size())
+	_start_row(level, costs)
+	_route(level, result, d, misleading, costs)
 	if id > BASE:
-		_route(level, result, d, _inside_test(level, graph))
+		new_moves += result.path.size()
+		new_states += result.explored
+		_opening_region(id, graph)
 		choice_count += int(not d.choice.is_empty())
 		first_count += int(d.first)
 		independent_count += int(d.independent)
 		order_count += int(not d.order.is_empty())
-	elif id > 16:
+		if result.silhouettes > 1:
+			multiple_shapes.append("%03d" % id)
+		if no_loss.is_empty():
+			retreats.append("%03d" % id)
+		else:
+			monotone.append("%03d" % id)
+		if not no_exit.is_empty():
+			keep_inside.append("%03d" % id)
+			if _parcel_example.is_empty():
+				_parcel_example = "%03d. bölümde %s dizisi bu koşulu sağlıyor." % [
+					id, " ".join(PackedStringArray(no_exit.map(_step)))]
+	elif id > 16 and id <= V2_COUNT:
 		v2_first += int(d.first)
 		v2_order += int(not d.order.is_empty())
 		v2_choices += int(not d.choice.is_empty())
-		v2_misleading += int(_inside_test(level, graph))
+		v2_misleading += int(misleading)
 	var relaxed := "–"
+	var excluded := "–"
 	if level.entry != Vector2i.ZERO:
 		directed += 1
 		var changes := _relaxed(level, graph)
 		relaxed = str(changes.cost)
+		excluded = str(changes.excluded)
 		directed_shorter += int(changes.cost < graph[0].distance)
 		directed_changes += int(changes.excluded > 0)
-	rows.append("| %03d | %d | %s | %s | %s | %d / %d | %s |" % [
+	rows.append("| %03d | %d | %s | %s | %s | %d / %d | %s | %s |" % [
 		id, graph[0].next.size(), _opening(graph, 1, level.target), d.choice + (" ✓" if d.independent else "")
-		if d.choice else "–", d.order if d.order else "–", d.forced, d.repeats, relaxed])
+		if d.choice else "–", d.order if d.order else "–", d.forced, d.repeats, relaxed, excluded])
 	if id in [6, 14, 16]:
 		_risk(level, result, initial, d)
-	if id == 108:
-		_finale(result, relaxed)
+	if id in [108, 162]:
+		_finale(level, result, relaxed)
 
 
 func _risk(level: Dictionary, result: Dictionary, initial: String, d: Dictionary) -> void:
@@ -481,34 +621,73 @@ func _risk(level: Dictionary, result: Dictionary, initial: String, d: Dictionary
 				+ "Çıkmaz yok. Ucu ters yönde çevirmenin bedelinin öngörülebilirliği oyuncuyla sınanmalı.")
 
 
-func report() -> String:
-	return """## 055–108 · Son altı rota
+func summary() -> String:
+	return """## 109–162 · Yeni altı rota
 
-Bu rotalarda %d ayrı duruma erişildi ve %d çözüm hamlesi oyun koduyla
-yeniden oynandı. **%d/54** bölümde farklı bir eklemi çevirmek en kısa
-çözümü uzatıyor. Bu fark %d bölümde ilk hamlede görülüyor.
+Bu bölümlerde %d ayrı duruma erişildi. Birer en kısa çözümün toplam %d hamlesi
+oyun kodunda yeniden oynandı. İnsan oyuncu testi **NOT TESTED**.
 
-Örnek yollarda %d bölümde daha uzun seçeneği izleyip o seçimin en kısa
-devamını önceki konumlara dönmeden oynamak mümkün. %d bölümde bir
-eklemi çevirmek sonraki hamleye yer açıyor.
+| Ölçüt | En az | Doğrulanan bölüm |
+|---|---:|---:|
+| Farklı eklemle daha pahalı, önceki konuma dönmeden tamamlanabilen seçenek | 30 | %d |
+| Tüm en kısa açılışlardan daha çok paketi içeri alan pahalı açılış | 15 | %d |
+| Birden fazla son şekil | 12 | %d |
 
-Hamle sütunu rotadaki en kısa çözümlerin aralığını, durum sütunu taranan
-toplam konum sayısını verir. Diğer sütunlar o özelliği taşıyan bölüm sayısıdır.
-**Seçim** farklı eklem maliyetini, **sıra** sonraki hamleye alan açmayı,
-**ok** yönlü teslimatı, **çoklu şekil** farklı hücre kümelerinde bitirebilmeyi gösterir.
+**Sıra ve maliyet.** Örnek yollarda %d bölümde başka bir eklem seçmek
+çözümü uzatıyor. Fark %d bölümde ilk hamlede görülüyor. %d bölümde bir
+eklemi çevirmek sonraki hamleye yer açıyor. En kısa çözümlerin hepsinde
+ilk olarak uçtaki eklemi gerektiren bölümler %s. Yalnızca ortadaki eklemle
+(çift sayıda eklem varsa ortadaki ikisinden biriyle) başlanabilenler %s.
 
-| Rota · Bölümler | Hamle | Durum | Seçim | Yanıltıcı açılış | Zorunlu çıkış | Sıra | Ok | Çoklu şekil |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
+**Yanıltıcı açılış.** %s Bu ölçütü karşılayan bölümler %s.
+
+**Alternatifler.** %s numaralı bölümlerde paketler birden fazla hücre
+kümesini doldurarak kazanabiliyor. Her farklı son şekle giden bir yol
+oyun koduyla doğrulandı.
+
+**Çerçeve.** 055–108'in tamamında içerideki paket sayısı bir noktada
+azalmak zorundaydı. Yeni rotalarda bu durum %d bölümde sürüyor (%s).
+Kalan %d bölümde sayı hiç azalmadan kazanılabiliyor (%s).
+%d bölümde (%s) içeri giren hiçbir paketi dışarı çıkarmadan kazanmak da mümkün.
 %s
 
-**Yanıltıcı açılış.** Bu rotalardaki %d bölümde bir ilk hamle, en kısa yolların tüm
-başlangıçlarından daha çok paketi çerçeveye yerleştirdiği hâlde çözümü uzatıyor.
-%s Bu durum %s numaralı bölümlerde görülüyor.
+%s
 
-**Zorunlu çıkış.** Çerçevedeki paket sayısını azaltan hamleleri dışarıda
-bıraktığımızda %d bölümde (%s) hiçbir kazanma durumuna ulaşılamadı.
-Bu bölümlerde daha uzun yollar da geçici olarak dışarı açılmayı gerektiriyor.
+## Rotalara göre dağılım
 
+Hamle sütunu en kısa çözümlerin aralığını, durum sütunu taranan toplam konum
+sayısını verir. Diğer sütunlar bölüm sayısıdır. **Seçim** başka bir eklemin
+daha pahalı olmasını, **azalma** içerideki paket sayısının düşme zorunluluğunu,
+**koruma** içerideki her paketi içeride tutabilmeyi gösterir. **Sıra** bir dönüşün
+sonraki hamleye yer açması, **ok** yıldızdaki son bağlantı koşuludur.
+
+| Rota · Bölümler | Hamle | Durum | Seçim | Yanıltıcı açılış | Azalma | Koruma | Sıra | Ok | Çoklu şekil |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+%s""" % [new_states, new_moves, independent_count, temptations.size(), multiple_shapes.size(),
+		choice_count, first_count, order_count, _ranges(tip_first), _ranges(middle_first),
+		example, _ranges(temptations), _ranges(multiple_shapes), retreats.size(), _ranges(retreats),
+		monotone.size(), _ranges(monotone), keep_inside.size(), _ranges(keep_inside), _parcel_example,
+		"\n\n".join(_final_notes), _route_table()]
+
+
+func report() -> String:
+	return """## Başlangıç ve çerçeve koşulları
+
+Her bölümün bağlantısı hedef hücreleri de içeren kaynak dosyayı açar. A1 sol üst
+hücredir. Harf sağa, sayı aşağı doğru ilerler. İçeride sütunu başlangıçtaki
+çerçeve içi paket sayısını ve toplamı verir. Tek yön sütununda kısıtlı eklemler
+yer alır. Yıldız tek hücreyse yalnızca son paketin konumu belirlenmiştir.
+İki hücre varsa ok sondan bir önceki paketten yıldızdaki son pakete gider.
+
+Son iki sütun ek kısıtla gereken en az hamle sayısıdır. **Sayı** için
+çerçevedeki paket sayısını azaltan hamleler elendi. **Paket** için her paketin
+kimliği izlendi ve içerideki bir paketi dışarı çıkaran hamleler elendi.
+Böylece bir paket girerken başka birinin çıkması ikinci koşulu ihlal eder.
+Her iki arama da uzun yolları kapsar. **Yok**, bu kısıt altında kazanılamadığını
+gösterir. Her dönüşte yalnızca iniş hücreleri değerlendirilir.
+
+| No | Alan | Sabit paketten uca | İçeride | Engeller | Tek yön | Yıldız | Sayı | Paket |
+|---|---|---|---:|---|---|---|---:|---:|
 %s
 
 ## Tüm bölümlerde yön ve sıra kararları
@@ -529,11 +708,28 @@ sayısı bir artar. Böylece önceki hamleyi tersine çevirmek elenir.
 **Tek / tekrar**, örnek çözümde yalnız bir ileri seçenek kalan adım sayısını
 ve aynı eklemin art arda kullanıldığı geçiş sayısını verir. ⇒ işareti, sağdaki
 hamlenin soldaki uygulanmadan hemen önce geçersiz olduğunu gösterir.
-Son sütun ok kaldırılıp yıldız korunduğunda gereken en az hamle sayısıdır.
+**Oksuz** ok kaldırılıp yıldız korunduğunda gereken en az hamle sayısıdır.
+**Elenen** özgün oyunda erişilen ve yalnızca son bağlantısı yanlış olduğu
+için kazanma sayılmayan konumların sayısıdır.
 Çizgi, ilgili gözlemin bulunmadığını veya o bölümde ok olmadığını gösterir.
 
-| No | Seçenek | İlk hamle (içeride) → toplam | Başka eklem seçilirse | Açılan hamle | Tek / tekrar | Oksuz |
-|---|---:|---|---|---|---:|---:|
+| No | Seçenek | İlk hamle (içeride) → toplam | Başka eklem seçilirse | Açılan hamle | Tek / tekrar | Oksuz | Elenen |
+|---|---:|---|---|---|---:|---:|---:|
+%s
+
+## 109–162 · Kısıtların en kısa çözüme etkisi
+
+Her karşılaştırma özgün bölümden başlar. Engellerin tümünü kaldırarak ve tek
+yönlü eklemleri **tek tek** serbest bırakarak BFS yeniden çalıştırıldı.
+Örneğin **3↺ → 8**, yalnızca sola dönen üçüncü ekleme sağa dönme izni verilince
+sekiz hamlenin yeterli olduğunu gösterir. **Yıldızsız** sütununda yıldız ve varsa
+son bağlantı koşulu birlikte kaldırıldı. Hedef değiştiğinde, özgün aramada yeni
+koşulu sağlayan ilk konum en az hamleyi verir. Bu değişiklik yalnızca oyunun
+daha erken bitmesini sağlayabilir. Tüm örnekler ilgili kurallarla yeniden oynandı.
+Çizgi, bölümde o kısıtın bulunmadığını gösterir.
+
+| No | Özgün | Engelsiz | Serbest eklem → en az hamle | Yıldızsız |
+|---|---:|---:|---|---:|
 %s
 
 ## Benzerlik ve tekrar
@@ -564,9 +760,7 @@ yollar üzerinde bir önceki eklemin tekrar seçilmesi yasaklanarak yapıldı.
 
 ## İlk sürümden izlenen üç risk
 
-%s""" % [new_states, new_moves, choice_count, first_count, independent_count, order_count, _route_table(),
-		temptations.size(), example, _ranges(temptations), retreats.size(), _ranges(retreats),
-		_final_note, directed, directed_changes, directed_shorter, "\n".join(rows),
+%s""" % ["\n".join(starts), directed, directed_changes, directed_shorter, "\n".join(rows), "\n".join(constraints),
 		_pairs(chains), _pairs(frames), _pairs(layouts), _pairs(openings),
 		", ".join(_shared) if not _shared.is_empty() else "eşleşme yok", _pairs(optimal), _pairs(graphs),
 		_ranges(unavoidable), "\n\n".join(risks)]

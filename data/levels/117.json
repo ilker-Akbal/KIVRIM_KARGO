@@ -1,0 +1,13 @@
+{
+  "id": 117,
+  "size": [6, 5],
+  "start": [[4, 1], [4, 2], [3, 2], [2, 2], [1, 2], [0, 2], [0, 3], [0, 4]],
+  "target": [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [1, 2], [3, 2]],
+  "blocked": [[3, 4]],
+  "socket": null,
+  "limits": {"6": 1},
+  "title_tr": "Çan korosu",
+  "title_en": "Peal of bells",
+  "tip_tr": "Sıranın sonundaki tek yönlü ekleme dönüş alanı bırak.",
+  "tip_en": "Leave room for the one-way joint at the end of the chain to swing."
+}

@@ -33,12 +33,15 @@ func _initialize() -> void:
 	if "--legacy" in args:
 		expected = LEGACY.size()
 	elif "--v2" in args:
+		expected = Quality.V2_COUNT
+	elif "--v4" in args:
 		expected = Quality.BASE
 	_test_geometry()
 	_test_game()
 	_test_data()
 	_test_search()
 	_test_delivery()
+	_test_retreats()
 	if "--unit" not in args:
 		_test_campaign(expected)
 		_check(_verified == expected, "all expected levels completed")
@@ -145,14 +148,29 @@ func _test_data() -> void:
 	var a := _fixture()
 	a.limits = {"0": 1}
 	a.socket = Vector2i(3, 0)
+	a.entry = Vector2i.LEFT
 	a.blocked = [Vector2i(0, 1)]
 	var b := _fixture()
 	b.start = [Vector2i(2, 2), Vector2i(1, 2), Vector2i(1, 3), Vector2i(0, 3)]
 	b.target = [Vector2i(1, 0), Vector2i(2, 0), Vector2i(2, 1), Vector2i(2, 2)]
 	b.blocked = [Vector2i(4, 1)]
 	b.socket = Vector2i(1, 0)
+	b.entry = Vector2i.RIGHT
 	b.limits = {"0": -1}
 	_check(_layout_key(a) == _layout_key(b), "detect mirrored board")
+	var rotated := _fixture()
+	rotated.start = [Vector2i(2, 2), Vector2i(2, 3), Vector2i(1, 3), Vector2i(1, 4)]
+	rotated.target = [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(4, 3)]
+	rotated.blocked = [Vector2i(3, 0)]
+	rotated.socket = Vector2i(4, 3)
+	rotated.entry = Vector2i.UP
+	rotated.limits = {"0": 1}
+	_check(_layout_key(a) == _layout_key(rotated), "detect rotated board including entry")
+	var signature := Quality._graph_key(Solver.solve(a, 10000, true).graph, 1)
+	_check(signature == Quality._graph_key(Solver.solve(b, 10000, true).graph, -1),
+		"match the full reflected decision graph after exchanging clockwise and counterclockwise")
+	_check(signature == Quality._graph_key(Solver.solve(rotated, 10000, true).graph, 1),
+		"match the full rotated decision graph without reversing turns")
 	b.limits = {"0": 1}
 	_check(_layout_key(a) != _layout_key(b), "distinguish directional constraints")
 
@@ -198,6 +216,30 @@ func _test_search() -> void:
 	_check(not Quality._intersects(a, b, 1), "distinguish unreflected routes")
 
 
+func _test_retreats() -> void:
+	# The short branch loses coverage, the next swaps two parcels, and
+	# only the longest branch keeps the original occupants inside.
+	var graph := [
+		{"cells": [0,1,3], "distance": 2, "next": {"lose": 1, "swap": 2, "stay": 4}},
+		{"cells": [0,3,4], "distance": 1, "next": {"finish": 7}},
+		{"cells": [0,4,1], "distance": 2, "next": {"bend": 3}},
+		{"cells": [0,3,2], "distance": 1, "next": {"finish": 7}},
+		{"cells": [0,1,4], "distance": 3, "next": {"bend": 5}},
+		{"cells": [0,2,4], "distance": 2, "next": {"turn": 6}},
+		{"cells": [0,2,3], "distance": 1, "next": {"finish": 7}},
+		{"cells": [0,1,2], "distance": 0, "next": {}}
+	]
+	var target := [0,1,2]
+	_check(Quality.no_exit_path(target, graph, false) == ["swap", "bend", "finish"],
+		"count can stay level while parcels swap")
+	_check(Quality.no_exit_path(target, graph, true) == ["stay", "bend", "turn", "finish"],
+		"keeping each parcel can take longer")
+	graph[0].next.erase("stay")
+	_check(Quality.no_exit_path(target, graph, true).is_empty(), "cannot preserve every parcel")
+	graph[0].next.erase("swap")
+	_check(Quality.no_exit_path(target, graph, false).is_empty(), "count must drop")
+
+
 func _test_delivery() -> void:
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/levels/01.json"))
 	raw.entry = [0, -1]
@@ -220,7 +262,7 @@ func _test_delivery() -> void:
 		_check(not Rules.delivery_ok(level, [level.socket - direction, level.socket]), "reverse link")
 
 
-## Commit 9cf73c0 retained the 54 rows from 18272c3 byte for byte.
+## v0.4.0 (b9c0c2e) reused the v0.2 and v0.3 levels and measurements.
 ## The second fixture completes the baseline without duplicating those rows.
 ## Both cover metrics, a route, normalized JSON, the action graph with
 ## board coordinates, and live hints from every sampled position.
@@ -239,7 +281,7 @@ func _baseline(path: String) -> Dictionary:
 
 
 func _regression(level: Dictionary, result: Dictionary, hints: String, reference: Dictionary) -> void:
-	var label := "9cf73c0 %03d " % level.id
+	var label := "b9c0c2e %03d " % level.id
 	var row: PackedStringArray = reference.get(level.id, PackedStringArray())
 	_check(row.size() == 11, label + "baseline present")
 	if row.size() != 11:
@@ -262,12 +304,16 @@ func _regression(level: Dictionary, result: Dictionary, hints: String, reference
 func _test_campaign(count: int) -> void:
 	var rows := PackedStringArray()
 	var layouts := {}
+	# A lossy text conversion can replace Turkish letters with question marks
+	# inside words. Ordinary punctuation such as "Sağ mı, sol mu?" is fine.
+	var corrupt := RegEx.create_from_string(r"\?(?=\S)|\x{FFFD}")
 	var baseline := _baseline(BASELINE)
-	_check(baseline.size() == Quality.BASE, "complete v0.2.0 baseline")
+	_check(baseline.size() == Quality.V2_COUNT, "complete v0.2.0 baseline")
 	baseline.merge(_baseline(V3_EXTENSION))
-	_check(baseline.size() == 108 and Levels.COUNT == 108, "complete v0.3.0 reference")
-	_check(Array(DirAccess.get_files_at("res://data/levels")).filter(
-		func(path: String) -> bool: return path.ends_with(".json")).size() == 108, "108 JSON assets")
+	_check(baseline.size() == Quality.BASE and Quality.BASE == 108, "complete v0.4.0 reference")
+	if count == Levels.COUNT:
+		_check(Levels.COUNT == 162 and Array(DirAccess.get_files_at("res://data/levels")).filter(
+			func(path: String) -> bool: return path.ends_with(".json")).size() == 162, "162 JSON assets")
 	for id in range(1, count + 1):
 		var before := _failures
 		var level := Levels.load_level(id)
@@ -275,6 +321,8 @@ func _test_campaign(count: int) -> void:
 		_check(not level.is_empty(), name + " definition")
 		if level.is_empty():
 			continue
+		_check(corrupt.search(" ".join([level.title_tr, level.tip_tr, level.title_en, level.tip_en])) == null,
+			name + " intact localized titles and tips")
 		var signature := _layout_key(level)
 		_check(not layouts.has(signature), name + " distinct including mirror and rotation")
 		layouts[signature] = true
@@ -290,13 +338,25 @@ func _test_campaign(count: int) -> void:
 		_check(result.graph[0].distance == result.path.size(), name + " exact reverse distance")
 		_check(_exact_costs(level, result.graph), name + " costs at every reachable state")
 		var hints := _test_hints(level, result)
-		_regression(level, result, hints, baseline)
+		if id <= Quality.BASE:
+			_regression(level, result, hints, baseline)
+		else:
+			_test_family(level, result)
 		var seen := {}
 		_walk(game, seen)
 		_check(result.explored == seen.size(), name + " DFS/BFS state count")
 		_check(game.moves == 0 and game.cells == level.start, name + " DFS rewind")
 		_check(result.dead_ends == 0, name + " no irreversible traps")
 		_replay(game, result.path)
+		_test_shapes(level, result)
+		var no_loss := Quality.no_exit_path(level.target, result.graph, false)
+		var no_exit := Quality.no_exit_path(level.target, result.graph, true)
+		if not no_loss.is_empty():
+			_check(_replay_restricted(level, no_loss, false), name + " replay preserving count")
+		if not no_exit.is_empty():
+			_check(_replay_restricted(level, no_exit, true), name + " replay preserving individual parcels")
+			_check(not no_loss.is_empty() and no_loss.size() <= no_exit.size(),
+				name + " preserving parcels implies preserving count")
 		if before != _failures:
 			continue
 		var geometry := level.duplicate()
@@ -309,16 +369,20 @@ func _test_campaign(count: int) -> void:
 		geometry.start = []
 		geometry.socket = level.socket
 		geometry.entry = level.entry
-		_quality.record(level, result, pure, frame, _layout_key(geometry))
-		if id == 108:
+		_quality.record(level, result, pure, frame, _layout_key(geometry), no_loss, no_exit)
+		if id in [108, 162]:
 			_check(_quality.final_path.size() == result.path.size()
 				and _quality.final_path[0].x != result.path[0].x
-				and Solver.replay(level, _quality.final_path), "alternative final delivery")
+				and Solver.replay(level, _quality.final_path), name + " alternative final delivery")
 			if before != _failures:
 				continue
 		_verified += 1
 		_turns += result.path.size()
 		_states += result.explored
+		if id == Quality.BASE:
+			_check([_turns, _states, _previews, _hints] == [908, 21443, 286208, 1179],
+				"b9c0c2e replay, reachable states, preview and suggestion totals")
+			_test_previous_routes()
 		var row := "| %s · %s | %d | %d | %d | %d | %d | %d | %s |" % [
 			name, level.title_tr, result.path.size(), result.explored,
 			result.shortest_paths, result.shortest_finals, result.finals,
@@ -329,24 +393,110 @@ func _test_campaign(count: int) -> void:
 	print("Distinct graphs: %d, optimal sets: %d. New choices: %d, independent: %d, first: %d, dependencies: %d." % [
 		_quality.graphs.size(), _quality.optimal.size(), _quality.choice_count,
 		_quality.independent_count, _quality.first_count, _quality.order_count])
-	print("New deceptive openings: %d. Directed goals: %d." % [
-		_quality.temptations.size(), _quality.directed])
-	if _verified == count and count >= Quality.BASE and _failures == 0:
+	print("New deceptive openings: %d, multiple shapes: %d, mandatory drops: %d, nondecreasing: %d, preserved: %d. Directed goals: %d." % [
+		_quality.temptations.size(), _quality.multiple_shapes.size(), _quality.retreats.size(),
+		_quality.monotone.size(), _quality.keep_inside.size(), _quality.directed])
+	if _verified == count and count >= Quality.V2_COUNT and _failures == 0:
 		_check(_quality.graphs.size() == count, "distinct labelled action graphs")
-		_check(_quality.unique_new_chains(), "distinct new bend patterns under rotation and reflection")
+		_check(Quality.unique_since(_quality.chains, 16), "distinct new bend patterns under rotation and reflection")
 		_check(_quality.v2_first == 38 and _quality.v2_order == 38, "v2 opening and order decisions")
 		_check(_quality.directed_shorter == _quality.directed and _quality.directed > 0, "entry changes the optimum")
 		_check(_quality.v2_choices >= 15, "v2 different-joint counterfactuals")
 		_check(_quality.v2_misleading == 23, "v2 misleading openings")
 		_check(_quality.risk_ok and _quality.risks.size() == 3, "risk measurements")
 	if _verified == Levels.COUNT and _failures == 0:
-		_check([_turns, _states, _previews, _hints] == [908, 21443, 286208, 1179],
-			"9cf73c0 replay, reachable states, preview and suggestion totals")
-		_check(_quality.choice_count >= 25, "25 new different-joint counterfactuals")
-		_check(_quality.temptations.size() >= 12, "12 new misleading openings")
-		_check(_quality.routes.size() == 6, "new route metrics")
+		_test_new_routes()
 	if _verified == Levels.COUNT and _failures == 0:
 		_write_report(rows)
+
+
+func _test_previous_routes() -> void:
+	var misleading := 0
+	for number in range(7, 13):
+		if not _quality.routes.has(number):
+			_check(false, "missing v0.4.0 route")
+			continue
+		var row: Dictionary = _quality.routes[number]
+		_check(row.choices == 9 and row.order == 9 and row.retreats == 9,
+			"v0.4.0 route %d cost, order and mandatory drop" % number)
+		misleading += row.misleading
+	_check(misleading == 36, "v0.4.0 misleading openings on 055–108")
+
+
+func _test_family(level: Dictionary, result: Dictionary) -> void:
+	var id: int = level.id
+	_check(_quality.constraint_effects(level, result),
+		"%03d obstacles, one-way joints and star change optimal cost where present" % id)
+	if id >= 127 and id <= 135:
+		_check(level.entry != Vector2i.ZERO and result.silhouettes > 1,
+			"%03d directional delivery with alternative shapes" % id)
+	elif id >= 136 and id <= 144:
+		var root_node: Dictionary = result.graph[0]
+		var expensive := false
+		for next in root_node.next.values():
+			if result.graph[next].distance + 1 > root_node.distance:
+				expensive = true
+		_check(root_node.next.size() >= 3 and expensive, "%03d opening costs differ" % id)
+	elif id >= 145 and id <= 153:
+		_check(level.start.size() == 8 and level.entry != Vector2i.ZERO and not level.blocked.is_empty(),
+			"%03d maximum chain with obstacle and direction" % id)
+
+
+func _test_new_routes() -> void:
+	_check(Quality.unique_since(_quality.openings, Quality.BASE), "distinct opening cost sets")
+	_check(_quality.independent_count >= 30, "30 different-joint detours without revisiting the prefix")
+	_check(_quality.temptations.size() >= 15, "15 new misleading openings")
+	_check(_quality.multiple_shapes.size() >= 12, "12 new levels with multiple occupied cell sets")
+	_check(not _quality.retreats.is_empty() and not _quality.keep_inside.is_empty(),
+		"both mandatory retreats and solutions preserving individual parcels")
+	_check(not _quality.tip_first.is_empty() and not _quality.middle_first.is_empty(),
+		"tip-first and centre-first optimal openings")
+	_check(_quality.routes.size() == 18, "all route metrics")
+	for number in _quality.routes:
+		_check(_quality.routes[number].count == 9, "route %02d has nine verified puzzles" % number)
+
+
+## Independently reconstruct the occupancy of every winning state. Play a
+## representative route per shape through Game, including nonoptimal endings.
+func _test_shapes(level: Dictionary, result: Dictionary) -> void:
+	var shapes := {}
+	for state in result.graph:
+		if state.distance != 0:
+			continue
+		var shape: Array = state.cells.duplicate()
+		shape.sort()
+		if shapes.has(shape):
+			continue
+		shapes[shape] = true
+		var game := Game.new(level)
+		for move in state.path:
+			if not game.turn(move.x, move.y):
+				break
+		_check(game.won and game.cells == state.cells and game.moves == state.path.size(),
+			"%03d reachable winning shape %s" % [level.id, shape])
+	_check(shapes.size() == result.silhouettes, "%03d distinct occupied sets" % level.id)
+
+
+## Verify the search witness against Game using a bit per parcel. An exchange
+## can preserve the count while dropping a previously set bit.
+func _replay_restricted(level: Dictionary, path: Array, by_parcel: bool) -> bool:
+	var game := Game.new(level)
+	var mask := 0
+	var total := 0
+	for turn in range(-1, path.size()):
+		if turn >= 0 and not game.turn(path[turn].x, path[turn].y):
+			return false
+		var next_mask := 0
+		var next_total := 0
+		for i in game.cells.size():
+			if game.cells[i] in level.target:
+				next_mask |= 1 << i
+				next_total += 1
+		if next_total < total or (by_parcel and (next_mask & mask) != mask):
+			return false
+		total = next_total
+		mask = next_mask
+	return game.won
 
 
 ## The minimum over successor costs is exactly one less than the current
@@ -475,7 +625,7 @@ func _route_text(path: Array) -> String:
 
 
 func _write_report(rows: PackedStringArray) -> void:
-	var body := """# KIVRIM KARGO · v0.4.0 · Çözüm ve karar analizi
+	var body := """# KIVRIM KARGO · v0.5.0 · Çözüm ve karar analizi
 
 Godot %s ile %d/%d bölüm doğrulandı. BFS toplam %d ayrı durum inceledi.
 Her bölümden bir en kısa çözüm seçildi ve bu çözümler gerçek oyun kodunda
@@ -484,16 +634,21 @@ erişilen tüm durumlarda %d yön ve eklem seçiminin önizlemesi, hamle sonucu
 ve geri alma davranışı denetlendi. Dönüş ve yansımalar hesaba katıldığında
 aynı düzeni tekrarlayan bölüm bulunmadı.
 
-**108 bölümün tamamı korundu.** Her bölüm için v0.3.0 (`9cf73c0`) ile
+**İlk 108 bölüm korundu.** Her bölüm için v0.4.0 (`b9c0c2e`) ile
 karşılaştırılan JSON özeti, altı BFS ölçümü, örnek çözüm, tüm erişilebilir
 konumlar, geçerli hamleler ve kazanma durumları aynı kaldı. JSON özetinde
-satır sonları eşitlendi. İlk 54 bölümün önceki sürümden gelen referansı
-[`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv), kalan 54 bölümün referansı
+satır sonları eşitlendi. v0.4.0'ın kullandığı referanslar 001–054 için
+[`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv), 055–108 için
 [`levels_v3.tsv`](../tests/fixtures/levels_v3.tsv) dosyasında.
 
 İpuçları başlangıçta, her geçerli ilk hamleden sonra ve örnek yolların
 devamında sınandı. Önerilen %d hamlenin her biri kalan en az hamle sayısını
-bir azalttı. Denenen her konumda önerilen eklem ve yön v0.3.0 ile aynı.
+bir azalttı. İlk 108 bölümdeki 1179 öneride eklem ve yön v0.4.0 ile aynı.
+
+Eklemler sabit paketten başlayarak oyunda ve bu raporda 1'den, kodda 0'dan
+sayılır. ↻ sağa, ↺ sola 90° dönüşü gösterir.
+
+%s
 
 ## Bölümlere göre çözümler
 
@@ -501,10 +656,8 @@ bir azalttı. Denenen her konumda önerilen eklem ve yön v0.3.0 ile aynı.
 |---|---:|---:|---:|---:|---:|---:|---|
 %s
 
-Örneklerin her biri en az hamlede kazanır. Eklemler sabit paketten başlayarak
-oyunda ve bu tabloda 1'den, kodda 0'dan sayılır. ↻ sağa, ↺ sola 90° dönüşü gösterir.
-
-Aynı son düzene farklı yollardan ulaşılabilir. Tabloda en az hamlede ulaşılan
+Örneklerin her biri en az hamlede kazanır. Aynı son düzene farklı yollardan
+ulaşılabilir. Tabloda en az hamlede ulaşılan
 düzen sayısı ile hamle sınırı olmadan ulaşılan toplam düzen sayısı ayrı verildi.
 **Şekil** sütunu paket sırasını göz ardı ederek farklı dolu hücre kümelerini sayar.
 Çözücü hedefe ulaştığı dalda yeni hamle aramaz. Kazanılan durumlardan geriye doğru
@@ -521,7 +674,7 @@ Raporu yeniden üretmek için proje kökünde şu komutu çalıştırın.
 Godot_v4.7.2-stable_win64_console.exe --headless --path . -s res://tests/core_tests.gd
 ```
 """ % [Engine.get_version_info().string, _verified, Levels.COUNT, _states, _turns,
-		_previews, _hints, "\n".join(rows), _quality.report()]
+		_previews, _hints, _quality.summary(), "\n".join(rows), _quality.report()]
 	var file := FileAccess.open(REPORT, FileAccess.WRITE)
 	_check(file != null, "open report")
 	if file == null:

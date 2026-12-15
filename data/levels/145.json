@@ -1,0 +1,14 @@
+{
+  "id": 145,
+  "size": [6, 5],
+  "start": [[3, 1], [2, 1], [2, 2], [3, 2], [4, 2], [4, 3], [4, 4], [5, 4]],
+  "target": [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [3, 2], [1, 3]],
+  "blocked": [[2, 3]],
+  "socket": [0, 1],
+  "limits": {},
+  "entry": [0, 1],
+  "title_tr": "Alt istasyon",
+  "title_en": "Lower station",
+  "tip_tr": "Üç paket yerini koruyabilir. Sarkan ucu toplarken soldaki oka yer bırak.",
+  "tip_en": "Three parcels can stay inside. Keep the left arrow clear as you fold the tip."
+}

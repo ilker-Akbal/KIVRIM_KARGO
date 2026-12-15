@@ -7,7 +7,7 @@ const Solver = preload("res://scripts/core/solver.gd")
 const Ink = preload("res://scripts/ui/ink.gd")
 const SIZES := [Vector2(360, 640), Vector2(720, 1280), Vector2(1080, 1920), Vector2(1080, 2400)]
 const INSET := Rect2(23, 96, 1000, 2141)
-const TEACH := [6, 14, 16, 37, 54, 90, 108]
+const TEACH := [6, 14, 16, 37, 54, 90, 108, 117, 126, 135, 144, 153, 162]
 
 var path := "user://accessibility-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
 var main
@@ -218,16 +218,16 @@ func _preferences() -> void:
 func _album() -> void:
 	var before := FileAccess.get_file_as_string(path)
 	await _tap("album")
-	for card in [3, 12, 7, 4, 2, 1, 5, 9, 8, 6, 10, 11]:
+	for card in [3, 12, 7, 4, 2, 1, 5, 9, 8, 6, 10, 11, 14, 16, 18, 15, 13, 17]:
 		await _tap("card_%d" % card)
 		ui._process(0.016)
 		_check(ui.menus.card == card and ui.menus.flip < 1, "rapid change while flip active")
 	await _press(KEY_RIGHT)
 	await _press(KEY_RIGHT)
-	_check(ui.menus.card == 12, "album keyboard end")
+	_check(ui.menus.card == 18, "album keyboard end")
 	await _press(KEY_LEFT)
 	ui._process(0.5)
-	_check(ui.menus.card == 11 and ui.menus.flip == 1, "last card settles")
+	_check(ui.menus.card == 17 and ui.menus.flip == 1, "last card settles")
 	await _tap("back")
 	_check(FileAccess.get_file_as_string(path) == before, "card navigation does not write saves")
 
@@ -247,14 +247,25 @@ func _matrix() -> void:
 					"active preferences after reload")
 				await _bounds()
 				for page in ["settings", "help", "back_ok", "licenses", "back", "back",
-						"stations", "back", "album", "back", "routes"]:
+						"stations", "back", "album", "plates", "plate_13", "back", "back", "routes", "prev_routes"]:
 					await _tap(page)
 					if page not in ["back", "back_ok"]:
 						await _bounds()
+					if page == "plate_13":
+						# Render the decorated variant without changing the campaign fixture.
+						ui.profile.plates.assign(range(13, 19))
+						ui.queue_redraw()
+						await process_frame
+						_check("buy_13" not in ui.ink.hits, "owned plaque action disabled")
+						await _bounds()
+						ui.profile.plates.clear()
 				for id in TEACH:
+					if id == 90:
+						await _press(KEY_RIGHT)
 					await _lesson(id)
 					if failures:
 						return
+				await _tap("prev_routes")
 				await _tap("route_1")
 				await _tap("level_01")
 				await _press(KEY_2)
@@ -308,14 +319,17 @@ func _bounds() -> void:
 
 func _lesson(id: int) -> void:
 	await _tap("route_%d" % ceili(id / 9.0))
-	if id == 54:
+	if id in [54, 162]:
 		await _bounds()
 	await _tap("level_%02d" % id)
 	var lessons := {6: "lift_path", 14: "make_room", 16: "order", 37: "link",
 		54: "joint_picker", 90: "detour", 108: "last_link"}
 	if id == 6:
 		await _press(KEY_2)
-	_check(ui.play_view.tip_text == ui.words.t(lessons[id]), "contextual tip %d" % id)
+	if id in lessons:
+		_check(ui.play_view.tip_text == ui.words.t(lessons[id]), "contextual tip %d" % id)
+	else:
+		_check(not ui.play_view.tip_text.is_empty(), "localized prompt %d" % id)
 	if id == 54:
 		await _tap("joint_6")
 		_check(ui.selected == 6 and ui.play_view.tip_text == ui.words.t("moving") % [7, 1], "last joint movement count")

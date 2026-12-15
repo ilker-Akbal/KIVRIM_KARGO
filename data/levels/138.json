@@ -1,0 +1,13 @@
+{
+  "id": 138,
+  "size": [6, 5],
+  "start": [[2, 3], [3, 3], [4, 3], [5, 3], [5, 2], [4, 2], [3, 2]],
+  "target": [[1, 0], [1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [2, 3], [3, 3], [3, 4]],
+  "blocked": [[5, 1]],
+  "socket": [1, 0],
+  "limits": {"5": 1},
+  "title_tr": "Yan yol",
+  "title_en": "Side road",
+  "tip_tr": "Ucu çevirdiğinde ikinci eklemin önizlemesi nasıl değişiyor?",
+  "tip_en": "How does the preview for the second joint change after you turn the tip?"
+}

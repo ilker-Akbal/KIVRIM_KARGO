@@ -3,7 +3,8 @@ extends Control
 ## Samples the engine frame loop, not display scanout. Avoid fixed FPS and the
 ## headless renderer for reported results. The small marker keeps frames submitted.
 const Main = preload("res://scenes/main.tscn")
-const CASES := "ABCDEFGHIJ"
+const CASES := "ABCDEFGHIJK"
+var warm := false
 var ui
 var data := {}
 var segment := ""
@@ -20,9 +21,8 @@ var calls := []
 var response := []
 var fence := 0
 var target_joint := -1
-var finish_at := 0
 var loads := 0
-var counter := 0
+var start_bytes := 0
 
 
 func _ready() -> void:
@@ -123,6 +123,7 @@ func _after_render() -> void:
 	var now := Time.get_ticks_usec()
 	if segment.is_empty():
 		data["startup_us"] = now
+		data["pass"] = "cold"
 		segment = "A"
 		fence = now + 2200000
 		return
@@ -143,13 +144,23 @@ func _after_render() -> void:
 	if frame >= stop or (segment != "J" and frame >= 40 and now-started > 18000000):
 		data.scenarios[segment] = {"frame_us":intervals, "process_us":work, "draw_calls":calls,
 			"event_us":response, "level_us":scene_ms, "static_bytes":OS.get_static_memory_usage(),
-			"nodes":get_tree().get_node_count(), "page":ui.page, "events":response.size()}
-		var output := FileAccess.open("user://performance.json", FileAccess.WRITE)
+			"initial_bytes":start_bytes, "nodes":get_tree().get_node_count(), "page":ui.page, "events":response.size()}
+		var output := FileAccess.open("user://warm.json" if warm else "user://performance.json", FileAccess.WRITE)
 		output.store_string(JSON.stringify(data))
 		output.close()
 		print("KKLAB ", segment, " frames=", frame, " duration_us=",now-started, " events=",response.size())
 		var next := CASES.find(segment)+1
 		if next == CASES.length():
+			if not warm:
+				# Repeat in the very same activity with initialized fonts, audio
+				# and driver resources. Do not report a second process startup.
+				warm = true
+				data["pass"] = "warm"
+				data.erase("startup_us")
+				data.scenarios = {}
+				segment = "A"
+				fence = now+2200000
+				return
 			RenderingServer.frame_post_draw.disconnect(_after_render)
 			RenderingServer.frame_pre_draw.disconnect(_before_render)
 			set_process(false)
@@ -160,6 +171,7 @@ func _after_render() -> void:
 
 
 func _setup() -> void:
+	start_bytes = OS.get_static_memory_usage()
 	intervals = []
 	work = []
 	calls = []
@@ -167,6 +179,7 @@ func _setup() -> void:
 	scene_ms = []
 	frame = -6
 	ui.motion.clear()
+	ui.visible = segment != "K"
 	ui.profile.unlocked = 108
 	ui.profile.completed.assign(range(1,109))
 	ui.profile.best.clear()
@@ -184,13 +197,18 @@ func _setup() -> void:
 					break
 			if segment == "E":
 				ui._activate("joint_6")
-		"F": ui._show("routes")
+		"F":
+			ui.menus.sheet = 1
+			ui._show("routes")
 		"G": ui._activate("album")
 		"H":
 			ui.menus.station = 6
 			ui._show("stations")
 		"I": _prepare_win()
-		"J": ui._start(88)
+		"J":
+			loads = 0
+			ui._start(88)
+		"K": ui._show("settings") # hidden UI, marker only, same vsync path
 	ui.queue_redraw()
 
 

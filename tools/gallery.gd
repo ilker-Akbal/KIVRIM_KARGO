@@ -115,11 +115,83 @@ func _shoot() -> void:
 	await _shot("help-xl")
 	ui._start(37)
 	await _shot("entry-xl")
+	await _phase_five()
 	print("KKGALLERY DONE ", count)
 
 
+func _phase_five() -> void:
+	_seed(117)
+	ui.profile.high_contrast = false
+	ui.profile.text_size = 0
+	ui.profile.language = "tr"
+	ui._sync_preferences()
+	ui._show("home")
+	await _shot("menu-v5")
+	ui._activate("routes")
+	await _shot("rotalar-10-18")
+	ui._activate("prev_routes")
+	await _shot("rotalar-01-09")
+	ui._activate("album")
+	await _shot("album-13")
+	ui._activate("plates")
+	await _shot("plakalar-ilk")
+	ui._activate("buy_13")
+	await _shot("plakalar-alindi")
+	ui._activate("plate_14")
+	await _shot("plakalar-kilit")
+	ui._start(54)
+	ui._hint()
+	await _shot("onizleme-054")
+	_seed(162)
+	ui._activate("album")
+	for id in range(13, 19):
+		ui.menus.card = id
+		await _shot("kart-%d" % id)
+		assert(ui.profile.buy_plate(id))
+	ui._activate("plates")
+	await _shot("plakalar-tam")
+	ui.profile.language = "en"
+	ui.profile.high_contrast = true
+	ui.profile.text_size = 2
+	ui._sync_preferences()
+	await _shot("plaques-xl")
+	ui._activate("album")
+	await _shot("album-18-xl")
+	ui._activate("routes")
+	await _shot("routes-18-xl")
+	ui._activate("route_18")
+	await _shot("levels-18-xl")
+	ui._start(54)
+	ui._hint()
+	await _shot("preview-054-xl")
+	if not FileAccess.file_exists("res://data/levels/162.json"):
+		return
+	for id in [109, 117, 126, 135, 144, 153, 162]:
+		ui._start(id)
+		ui._hint()
+		await _shot("preview-%03d-xl" % id)
+	_seed(161)
+	ui.profile.language = "tr"
+	ui.profile.high_contrast = false
+	ui.profile.text_size = 0
+	ui._sync_preferences()
+	ui._start(162)
+	await _shot("final-162")
+	var path: Array = Solver.solve(ui.game.level).path
+	for turn in path.slice(0,-1):
+		assert(ui.game.turn(turn.x,turn.y))
+	ui.selected = path.back().x
+	ui._turn(path.back().y)
+	ui._process(1.2)
+	ui._process(0.75)
+	assert(ui.new_card and ui.page == "win")
+	await _shot("sonuc-162")
+
+
 func _seed(n: int) -> void:
-	ui.profile.unlocked = mini(108, n+1)
+	ui.profile.unlocked = mini(ui.profile.LEVEL_COUNT, n+1)
+	ui.profile.plates.clear()
+	ui.profile.last_route = ceili(n / 9.0)
 	ui.profile.completed.assign(range(1,n+1))
 	ui.profile.best.clear()
 	for id in ui.profile.completed:

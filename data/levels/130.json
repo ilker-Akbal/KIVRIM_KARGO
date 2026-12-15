@@ -1,0 +1,14 @@
+{
+  "id": 130,
+  "size": [5, 6],
+  "start": [[3, 1], [2, 1], [2, 2], [3, 2], [3, 3], [4, 3], [4, 2], [4, 1]],
+  "target": [[0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [2, 2], [3, 2], [0, 3], [1, 3], [2, 3], [3, 3]],
+  "blocked": [[2, 5]],
+  "socket": [0, 1],
+  "limits": {},
+  "entry": [0, 1],
+  "title_tr": "Küçük ada",
+  "title_en": "Little island",
+  "tip_tr": "Ortadaki boşluğu aşabilirsin. Son iki paketi sol kıyıda alt alta düşün.",
+  "tip_en": "You can swing over the gap. Picture the last two parcels along the left bank."
+}

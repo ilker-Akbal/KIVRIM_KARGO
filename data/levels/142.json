@@ -1,0 +1,13 @@
+{
+  "id": 142,
+  "size": [5, 6],
+  "start": [[3, 4], [3, 3], [2, 3], [2, 2], [2, 1], [1, 1], [0, 1], [0, 0]],
+  "target": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [4, 2], [1, 3], [2, 3], [1, 4], [2, 4], [3, 4]],
+  "blocked": [[0, 3]],
+  "socket": null,
+  "limits": {"5": -1},
+  "title_tr": "Çift yön",
+  "title_en": "Two-way street",
+  "tip_tr": "İki açılışta da altı paket sığıyor. Tek yönlü eklemi ne zaman kullanacaksın?",
+  "tip_en": "Two openings fit six parcels. When will you need the one-way joint?"
+}

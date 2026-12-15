@@ -1,6 +1,8 @@
-# KIVRIM KARGO · v0.4.0 · Oyuncu testi
+# KIVRIM KARGO · v0.5.0 · Oyuncu testi
 
-**25 dakika · Bir oyuncu ve bir gözlemci · Henüz uygulanmadı.**
+**İnsan oyuncu testi · NOT TESTED**
+
+Bir oyuncu ve bir gözlemciyle iki ayrı oturum planlayın. İlk oturum 25, ikinci oturum 20 dakika sürer. Buradaki sorular test planıdır. Henüz gözlem kaydı yoktur.
 
 ## Hazırlık · 2 dakika
 
@@ -24,7 +26,7 @@ Oyuncudan önce **Posta Rotaları** üzerinden 006'yı bulmasını isteyin. Sonr
 | 037 · Yönlü teslimat | İki işaret size ne anlatıyor? | Yıldızı son paketle, düz oku önceki paketle eşleştiriyor mu? Oku hareket yönü sanıyor mu? |
 | 054 · Büyük teslimat | Bir eklem seçin. Hangi paketler dönecek? | Yedi eklemde yanlış dokunuşları sayın. Tahtadan ve numaralardan seçim yaptığında hareket edecek paketleri izleyebiliyor mu? |
 | 090 · Zirve yolu | İki önizlemeyi karşılaştırın. Neyi tercih edersiniz? | İçeri giren paket sayısına mı, sonraki dönüşlere mi bakıyor? Öğretici metinden sonra gerekçesi değişiyor mu? |
-| 108 · Son yıldız | Teslimat için ne gerekiyor? Sonuçta ne değişti? | Son bağlantıyı ve eklem kısıtını ayırıyor mu? Kapak, damga, pul ve son kart anlaşılır mı? Animasyonu atlayabiliyor mu? |
+| 108 · Son yıldız | Teslimat için ne gerekiyor? Sonuçta ne değişti? | Son bağlantıyı ve eklem kısıtını ayırıyor mu? Kapak, damga, pul ve 12. kart anlaşılır mı? 109'a geçebiliyor mu? Animasyonu atlayabiliyor mu? |
 
 ## Erişilebilirlik ve gezinme · 5 dakika
 
@@ -44,3 +46,21 @@ Her bölüm veya görev için bir satır kullanın. Yanlış dokunuşu, oyuncunu
 | Bölüm / görev | Süre | Yanlış dokunuş | İpucu / yardım | Bitti / bırakıldı / denenmedi | Kısa alıntı ve gözlem |
 |---|---|---|---|---|---|
 | | | | | | |
+
+## Yeni rotalar için ikinci oturum · 20 dakika
+
+Önceki oturumun gözlem fişini yeniden kullanın. İlk iki dakikada 161 teslimatı olan ayrı bir test profili açın. 13. rota plakasını alınmamış bırakın. Oyuncuya «Yeni teslimatlardan bazılarına bakacağız. Aklından geçenleri anlatman yeterli.» deyin. Son kartı görmek için 162'yi daha önce tamamlamamış bir kayıt gerekiyor.
+
+Her bölümde iki dakika boyunca ilk tercihleri ve verilen kararın nedenini kaydedin. Gözlemciye ait son sütunu oyuncuya göstermeyin. Süre bitince yeni bölüme geçin. Bitirilmeyen bölümü başarısız saymayın.
+
+| Bölüm | Oyuncuya sorun | Gözlemci için |
+|---|---|---|
+| 109 · İlk çan | Hangi paketleri yerinde tutmak istersin? | İçerideki üç paketi koruyan açılışı deniyor mu? Önceki rotaların geçici çıkış alışkanlığı etkili mi? |
+| 117 · Çan korosu | Uçtaki işaret neyi değiştiriyor? | Yedinci eklemin tek yönü, kısa yol ve daha çok paketi içeri alan seçim ayrılıyor mu? |
+| 126 · Kanyon çıkışı | Gelecek hamle için nerede boşluk gerek? | Dar alanda yanlış ekleme basma ve gereksiz geri almaları sayın. |
+| 135 · Turna sürüsü | Bu yerleşim başka türlü de bitebilir mi? | Ok ve yıldızla uyumlu iki ayrı şekli hayal edebiliyor mu? |
+| 144 · Üç çıkış | Hangi iki açılışı karşılaştırdın? | Önce çerçeve sayısına mı bakıyor, sonraki dönüşleri mi planlıyor? |
+| 153 · Dağ terminali | Engeli geçmek için hangi paketi oynatmak istersin? | Sekiz paket, yedi eklem ve son bağlantıya rağmen önizlemeyi takip edebiliyor mu? Yanlış dokunuşları işaretleyin. |
+| 162 · Kutup postası | İpucunu kullandıktan sonra sırada ne var? | Öneriyi kendi eliyle uyguluyor mu? Art arda rastgele denemeleri, yorulduğu adımı ve final kartını kaydedin. |
+
+**Son dört dakika.** Oyuncudan «Son rota» ile geri dönmesini, 13. kartı kaydırarak bulmasını ve plaka vitrinini incelemesini isteyin. 9 pulun ne zaman harcanacağını ve plakanın ne işe yarayacağını sorun. Test profilinde satın alıp yeniden açmasını izleyin. Son olarak hangi bulmacanın gereksiz uzadığını ve hangi ipucunun planını değiştirdiğini kendi sözleriyle kaydedin. Test etmediğiniz adımlara «denenmedi» yazın.

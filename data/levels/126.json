@@ -1,0 +1,13 @@
+{
+  "id": 126,
+  "size": [5, 5],
+  "start": [[1, 3], [1, 2], [2, 2], [2, 3], [3, 3], [3, 2], [3, 1], [2, 1]],
+  "target": [[1, 0], [2, 0], [3, 0], [1, 1], [3, 1], [1, 2], [3, 2], [1, 3], [3, 3], [1, 4], [2, 4], [3, 4]],
+  "blocked": [[0, 3]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Kanyon çıkışı",
+  "title_en": "Canyon exit",
+  "tip_tr": "Ortadaki boşluklar hedefe dahil değil. Kenarları doldurmak için yer aç.",
+  "tip_en": "The gaps in the middle lie outside the frame. Make room to fill the edges."
+}

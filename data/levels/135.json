@@ -1,0 +1,14 @@
+{
+  "id": 135,
+  "size": [5, 5],
+  "start": [[3, 1], [4, 1], [4, 2], [3, 2], [2, 2], [1, 2], [0, 2], [0, 1]],
+  "target": [[1, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [2, 4]],
+  "blocked": [[3, 4]],
+  "socket": [0, 3],
+  "limits": {},
+  "entry": [1, 0],
+  "title_tr": "Turna sürüsü",
+  "title_en": "Flock of cranes",
+  "tip_tr": "Sol kıyıya iki farklı şekilde inebilirsin. Son bağlantı ikisinde de sola bakar.",
+  "tip_en": "Two shapes work on the left bank. The final link points left in both."
+}

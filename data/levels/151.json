@@ -1,0 +1,14 @@
+{
+  "id": 151,
+  "size": [6, 5],
+  "start": [[1, 3], [1, 2], [2, 2], [3, 2], [3, 3], [4, 3], [4, 4], [3, 4]],
+  "target": [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
+  "blocked": [[2, 4]],
+  "socket": [1, 0],
+  "limits": {},
+  "entry": [0, 1],
+  "title_tr": "Yüksek hat",
+  "title_en": "High wire",
+  "tip_tr": "Sola dönebilen dört eklem var. Üçüyle de en kısa yola çıkabilirsin.",
+  "tip_en": "Choose among four left turns. Three can lead to a shortest delivery."
+}

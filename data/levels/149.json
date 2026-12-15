@@ -1,0 +1,14 @@
+{
+  "id": 149,
+  "size": [6, 6],
+  "start": [[3, 4], [3, 3], [2, 3], [1, 3], [1, 2], [0, 2], [0, 1], [1, 1]],
+  "target": [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [5, 3], [3, 4], [4, 4], [5, 4]],
+  "blocked": [[2, 4]],
+  "socket": [2, 2],
+  "limits": {},
+  "entry": [1, 0],
+  "title_tr": "İkiz kabinler",
+  "title_en": "Twin cabins",
+  "tip_tr": "En az hamlede iki farklı şekil elde edebilirsin. Yıldıza sağdan yaklaş.",
+  "tip_en": "Two shapes share the shortest route length. Approach the star from its right."
+}

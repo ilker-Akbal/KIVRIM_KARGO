@@ -1,0 +1,14 @@
+{
+  "id": 157,
+  "size": [5, 6],
+  "start": [[3, 1], [4, 1], [4, 2], [4, 3], [4, 4], [4, 5], [3, 5], [3, 4]],
+  "target": [[3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [0, 4], [1, 4], [2, 4], [0, 5], [1, 5]],
+  "blocked": [[1, 1]],
+  "socket": [0, 5],
+  "limits": {"2": -1},
+  "entry": [0, -1],
+  "title_tr": "Işık şeridi",
+  "title_en": "Ribbon of light",
+  "tip_tr": "Kilitten uzak uçta küçük bir kıvrım, uzun kolun yolunu açabilir.",
+  "tip_en": "A small fold far from the lock can clear the way for the long arm."
+}

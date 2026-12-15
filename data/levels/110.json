@@ -1,0 +1,13 @@
+{
+  "id": 110,
+  "size": [5, 5],
+  "start": [[2, 1], [2, 0], [3, 0], [3, 1], [4, 1], [4, 2], [3, 2], [3, 3]],
+  "target": [[1, 1], [2, 1], [0, 2], [1, 2], [2, 2], [3, 2], [0, 3], [1, 3], [2, 3], [1, 4], [2, 4]],
+  "blocked": [[0, 4]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Çan ipi",
+  "title_en": "Bell rope",
+  "tip_tr": "Bir hamlede yedi paket sığıyor. Peki ya sonuncuya yer kalıyor mu?",
+  "tip_en": "Seven parcels fit in one turn. Will there be room for the last one?"
+}

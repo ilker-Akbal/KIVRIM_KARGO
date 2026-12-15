@@ -23,6 +23,7 @@ var menus: Menus
 var play_view: PlayView
 var page := "home"
 var _return_to := "home"
+var _album_from := "home"
 var game: Game
 var selected := -1
 var suggestion := {}
@@ -111,6 +112,7 @@ func _draw() -> void:
 		"home": menus.home(t)
 		"routes": menus.routes()
 		"album": menus.album()
+		"plates": menus.plates()
 		"stations":
 			var progress := upgrade_time / UPGRADE_DURATION if profile.animations else 1.0
 			menus.stations(progress, upgrade_time < UPGRADE_DURATION)
@@ -137,6 +139,8 @@ func _draw() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		_back()
+	elif what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		_remember_route()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		pointer.cancel()
 		queue_redraw()
@@ -167,7 +171,7 @@ func _input(event: InputEvent) -> void:
 	var action := pointer.handle(event, hit, p)
 	if action.begins_with("swipe_"):
 		action = action.trim_prefix("swipe_") + "_" + page
-		if page not in ["album", "stations", "levels"] or action not in ink.hits:
+		if page not in ["album", "stations", "levels", "routes"] or action not in ink.hits:
 			action = ""
 	if not action.is_empty():
 		_activate(action)
@@ -221,7 +225,7 @@ func _key(key: Key, shifted := false) -> void:
 			_activate(focus_key)
 		else:
 			_focus_step(false)
-	elif page in ["album", "stations", "levels"] and key in [KEY_LEFT, KEY_RIGHT]:
+	elif page in ["album", "stations", "levels", "routes"] and key in [KEY_LEFT, KEY_RIGHT]:
 		var arrow := ("prev_" if key == KEY_LEFT else "next_") + page
 		if arrow in ink.hits:
 			_activate(arrow)
@@ -254,8 +258,11 @@ func _back() -> void:
 				get_tree().quit()
 		"help": _show(_return_to)
 		"licenses": _show("settings")
-		"levels": _show("routes")
+		"plates": _show("album")
+		"album": _show(_album_from)
+		"levels": _routes_for(menus.route)
 		"play":
+			_remember_route()
 			if motion.delivering:
 				_result(true)
 				return
@@ -265,6 +272,21 @@ func _back() -> void:
 		_:
 			motion.clear()
 			_show("home")
+
+
+func _routes_for(id: int) -> void:
+	menus.sheet = ceili(float(id) / Menus.ROUTES_PER_SHEET)
+	_show("routes")
+
+
+func _remember_route() -> void:
+	if not game or not (page == "play" or (page == "help" and _return_to == "play")):
+		return
+	var id := ceili(game.level.id / float(Menus.PAGE_SIZE))
+	if profile.last_route != id:
+		profile.last_route = id
+		if not profile.save():
+			_save_error = 3.0
 
 
 func _activate(action: String) -> void:
@@ -284,7 +306,10 @@ func _activate(action: String) -> void:
 		_start(int(action.trim_prefix("level_")))
 		return
 	if action.begins_with("route_") and page == "routes":
-		menus.route = int(action.trim_prefix("route_"))
+		var id := int(action.trim_prefix("route_"))
+		if not profile.route_unlocked(id):
+			return
+		menus.route = id
 		sound.play("tap")
 		_show("levels")
 		return
@@ -293,6 +318,20 @@ func _activate(action: String) -> void:
 		menus.flip = 0 if profile.animations else 1
 		sound.play("tap")
 		_show("album")
+		return
+	if page == "plates" and action.begins_with("plate_") and action in ink.hits:
+		menus.plate = int(action.trim_prefix("plate_"))
+		sound.play("select")
+		_show("plates")
+		return
+	if page == "plates" and action.begins_with("buy_"):
+		if action not in ink.hits or action != "buy_%d" % menus.plate:
+			return
+		if profile.buy_plate(menus.plate):
+			sound.play("upgrade")
+		else:
+			_save_error = 3.0
+		_show("plates")
 		return
 	if action.begins_with("upgrade_") and page == "stations":
 		var target := action.split("_")
@@ -309,11 +348,22 @@ func _activate(action: String) -> void:
 		"play":
 			_play_from = page
 			_start(profile.unlocked)
-		"routes": _show("routes")
+		"routes": _routes_for(ceili(profile.unlocked / float(Menus.PAGE_SIZE)))
+		"recent":
+			if page == "routes" and profile.route_unlocked(profile.last_route):
+				menus.route = profile.last_route
+				_show("levels")
+		"prev_routes", "next_routes":
+			menus.sheet = clampi(menus.sheet + (1 if action == "next_routes" else -1), 1, Menus.SHEETS)
+			_show("routes")
 		"album":
+			_album_from = "routes" if page == "routes" else "home"
 			menus.flip = 1
 			menus.card = maxi(1, floori(profile.earned / float(Menus.PAGE_SIZE)))
 			_show("album")
+		"plates":
+			menus.plate = maxi(Profile.FIRST_PLATE_ROUTE, menus.card)
+			_show("plates")
 		"stations":
 			menus.station = 1
 			while menus.station < Profile.STATION_COUNT and profile.stages[menus.station-1] == 3:

@@ -251,7 +251,7 @@ func _campaign() -> void:
 		if id == 9:
 			await _tap("skip")
 			_check("skip" not in ui.ink.hits and ui.new_card, "card appears even when skipped")
-		if id in [9, 54, 108]:
+		if id in [9, 54, 108, 117, 162]:
 			await _replay_route(id)
 		if id == 18:
 			await _launch()
@@ -306,6 +306,12 @@ func _locked_menus() -> void:
 	_check(ui.menus.card == 12 and not ui.profile.card_unlocked(12), "locked card selectable")
 	await _swipe(Vector2(211, 388), Vector2(265, -20))
 	_check(ui.menus.card == 11, "backward album swipe")
+	await _tap("plates")
+	for id in range(13, 19):
+		await _tap("plate_%d" % id)
+		_check(ui.menus.plate == id and "buy_%d" % id not in ui.ink.hits, "locked plate %d" % id)
+	await _tap("back")
+	_check(ui.page == "album" and ui.menus.card == 11 and ui.profile.spent == 0, "album selection preserved")
 	await _tap("back")
 
 
@@ -326,13 +332,22 @@ func _world() -> void:
 	await _launch()
 	_check(ui.profile.completed.size() == Levels.COUNT and ui.profile.best.size() == Levels.COUNT, "progress reloaded")
 	await _tap("routes")
+	_check(ui.menus.sheet == 2 and "route_18" in ui.ink.hits, "routes opens on current sheet")
+	await _tap("route_18")
+	_check(ui.menus.route == 18 and "next_levels" not in ui.ink.hits, "final page")
+	await _tap("level_162")
+	_check(ui.game.level.id == 162 and ui.selected == -1, "final level accessible")
+	await _tap("back")
+	await _tap("back")
 	await _tap("route_12")
-	_check(ui.menus.route == 12 and "next_levels" not in ui.ink.hits, "final page")
+	_check(ui.menus.route == 12 and "next_levels" in ui.ink.hits, "old final page has a successor")
 	await _tap("level_108")
 	_check(ui.game.level.id == 108 and ui.selected == -1, "final level accessible")
 	await _tap("back")
 	_check(ui.page == "levels" and ui.menus.route == 12, "play remembers its page")
 	await _tap("back")
+	await _swipe(_point("route_12"), Vector2(170, 10))
+	_check(ui.page == "routes" and ui.menus.sheet == 1, "sheet swipe cancels route press")
 	await _tap("route_6")
 	await _tap("level_54")
 	_check(ui.game.level.id == 54 and ui.selected == -1, "v2 finale accessible")
@@ -348,6 +363,13 @@ func _world() -> void:
 	await _tap("back")
 	await _tap("back")
 	await _tap("back")
+	await _launch()
+	await _tap("routes")
+	await _tap("recent")
+	_check(ui.menus.route == 2 and "level_16" in ui.ink.hits and ui.profile.unlocked == 162,
+		"last route survives relaunch without changing next delivery")
+	await _tap("back")
+	await _tap("back")
 	for lang in ["tr", "en"]:
 		await _tap("settings")
 		await _tap(lang)
@@ -360,20 +382,26 @@ func _world() -> void:
 			_menu_bounds()
 			await _tap("routes")
 			_menu_bounds()
-			for route in range(1, 13):
+			await _tap("prev_routes")
+			_menu_bounds()
+			for route in range(1, 19):
+				if route == 10:
+					await _tap("next_routes")
 				await _tap("route_%d" % route)
 				_menu_bounds()
 				for j in 9:
 					_check("level_%02d" % ((route-1)*9+j+1) in ui.ink.hits, "nine levels per route")
 				await _tap("back")
 			await _tap("album")
-			_check(ui.menus.card == 12, "show most recent card")
-			for card in range(1, 13):
+			_check(ui.menus.card == 18, "show most recent card")
+			for card in range(1, 19):
 				await _tap("card_%d" % card)
 				_check(ui.menus.card == card and ui.profile.card_unlocked(card), "revisit album")
 				_menu_bounds()
 			await _tap("prev_album")
 			await _tap("next_album")
+			await _tap("back")
+			_check(ui.page == "routes" and ui.menus.sheet == 2, "album returns to same sheet")
 			await _tap("back")
 			await _tap("stations")
 			for station in range(1, 7):
@@ -388,7 +416,7 @@ func _world() -> void:
 
 func _purchases() -> void:
 	# First station without motion. Remaining stations with motion and guarded input.
-	var total := 108
+	var total := 162
 	var old_scores: Dictionary = ui.profile.best.duplicate()
 	for station in range(1, 7):
 		if station == 2:
@@ -421,8 +449,28 @@ func _purchases() -> void:
 			_menu_bounds()
 		await _launch()
 		_check(ui.profile.balance == total and ui.profile.stages[station-1] == 3, "stage persisted")
-	_check(total == 0 and ui.profile.spent == 108 and ui.profile.earned == 108, "all cosmetics affordable")
-	_check(ui.profile.best == old_scores and ui.profile.unlocked == 108, "no gameplay effects")
+	_check(total == 54 and ui.profile.spent == 108 and ui.profile.earned == 162, "legacy costs unchanged")
+	await _tap("album")
+	await _tap("plates")
+	_check(ui.menus.plate == 18, "selected route carries into plaque display")
+	for id in [14, 13, 17, 16, 18, 15]:
+		await _tap("plate_%d" % id)
+		var key := "buy_%d" % id
+		_menu_bounds()
+		var at := _point(key)
+		await _swipe(at, Vector2(-140, 12))
+		_check(ui.profile.balance == total, "cancelled purchase on drag")
+		await _tap(key)
+		total -= 9
+		_send(at, true)
+		_send(at, false)
+		ui._activate(key)
+		_check(ui.profile.balance == total and ui.profile.plate_owned(id) and key not in ui.ink.hits,
+			"one charge for plaque despite second tap and stale callback")
+	await _launch()
+	_check(ui.profile.balance == 0 and ui.profile.spent == 162 and ui.profile.plates.size() == 6,
+		"all stations and plaques persist")
+	_check(ui.profile.best == old_scores and ui.profile.unlocked == 162, "no gameplay effects")
 
 
 func _wrong_entry() -> void:

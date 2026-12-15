@@ -1,0 +1,13 @@
+{
+  "id": 109,
+  "size": [6, 5],
+  "start": [[3, 1], [2, 1], [2, 2], [2, 3], [2, 4], [1, 4], [1, 3]],
+  "target": [[1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [3, 1], [1, 2], [2, 2]],
+  "blocked": [[0, 2]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "İlk çan",
+  "title_en": "First chime",
+  "tip_tr": "Üç paket içeride. Bu kez üçünü de içeride tutarak bitirebilirsin.",
+  "tip_en": "Three parcels start inside. This time you can keep all three there."
+}

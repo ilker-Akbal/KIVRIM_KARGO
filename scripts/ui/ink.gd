@@ -45,6 +45,11 @@ var down := ""
 var hover := ""
 var _fonts := {}
 var _metrics := {700: {}, 850: {}, 1000: {}}
+var _last_paragraph := ""
+var _last_area := Vector2.ZERO
+var _last_style := Vector2i.ZERO
+var _line_size := 0
+var _lines: Array[String] = []
 
 
 func _init(canvas: Control) -> void:
@@ -186,25 +191,38 @@ func _text(s: String, p: Vector2, fs: int, color: Color, weight: int, max_width:
 
 func paragraph(s: String, area: Rect2, fs := 28, color := NAVY, align := 1, weight := 700) -> void:
 	fs = scaled(fs)
-	var rows: Array[String] = []
+	# The same two-line tip stays visible throughout a fold. Cache exactly
+	# one reflow, while keeping position, tint and focus live on each draw.
+	var style := Vector2i(fs, weight)
+	if s != _last_paragraph or area.size != _last_area or style != _last_style:
+		_last_paragraph = s
+		_last_style = style
+		_last_area = area.size
+		_line_size = _wrap(s, area.size, fs, weight)
+	fs = _line_size
+	var pos := area.get_center() - Vector2(align * area.size.x / 2, (_lines.size()-1)*fs*0.58)
+	for row in _lines:
+		_text(row, pos, fs, color, weight, area.size.x, align)
+		pos.y += fs * 1.16
+
+
+func _wrap(s: String, size: Vector2, fs: int, weight: int) -> int:
+	var words := s.split(" ", false)
 	while true:
-		rows.clear()
+		_lines.clear()
 		var row := ""
-		for word in s.split(" ", false):
+		for word in words:
 			var next := word if row.is_empty() else row + " " + word
-			if not row.is_empty() and _width(next, weight, fs) > area.size.x:
-				rows.append(row)
+			if not row.is_empty() and _width(next, weight, fs) > size.x:
+				_lines.append(row)
 				row = word
 			else:
 				row = next
-		rows.append(row)
-		if rows.size() * fs * 1.16 <= area.size.y or fs <= 19:
+		_lines.append(row)
+		if _lines.size() * fs * 1.16 <= size.y or fs <= 19:
 			break
 		fs -= 1
-	var pos := area.get_center() - Vector2(align * area.size.x / 2, (rows.size()-1)*fs*0.58)
-	for row in rows:
-		_text(row, pos, fs, color, weight, area.size.x, align)
-		pos.y += fs * 1.16
+	return fs
 
 
 func panel(r: Rect2, color := WHITE, radius := 30, accent := Color.TRANSPARENT) -> void:

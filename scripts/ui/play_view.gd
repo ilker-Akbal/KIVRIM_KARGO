@@ -76,7 +76,7 @@ func render(h: float, game: Game, selected: int, motion: Motion, time: float, su
 		if dir == recommended:
 			i.disc(r.position+Vector2(282,18), 21, Ink.HONEY)
 			i.icon("check", r.position+Vector2(282,18), 26, Ink.DARK)
-		if ready and motion.old.is_empty() and not game.preview(selected, dir).valid:
+		if ready and motion.old.is_empty() and not board.preview(game, selected, dir).valid:
 			var p := r.position + Vector2(282, 18)
 			i.disc(p, 21, Ink.WHITE)
 			i.icon("close", p, 30, Ink.DANGER)
@@ -99,13 +99,11 @@ func _selection(y: float, game: Game, selected: int) -> void:
 			var key := "joint_%d" % j
 			var active := selected == j
 			var col := Ink.NAVY if active else Ink.WHITE
-			var fg := Ink.WHITE if active else Ink.NAVY
 			if not game.won:
 				i.zone(key, Rect2(p - Vector2(stride / 2, 46), Vector2(stride, 92)))
 			var rim := Ink.DARK if i.high_contrast else Ink.SAND
 			i.disc(p, 38 if active else 35, Ink.HONEY if active or i.down == key else rim)
 			i.disc(p, 30 if active else 32, col)
-			i.label(str(j + 1), p, 32, fg, 1000, 49)
 			if active:
 				i.poly([p+Vector2(-10,31),p+Vector2(10,31),p+Vector2(0,45)],Ink.NAVY)
 			var limit: int = game.level.limits.get(str(j), 0)
@@ -113,6 +111,9 @@ func _selection(y: float, game: Game, selected: int) -> void:
 				var badge := p + Vector2(22, -22)
 				i.disc(badge, 16, Ink.HONEY)
 				i.icon("left" if limit < 0 else "right", badge, 23, Ink.NAVY)
+		for j in count:
+			var p := Vector2(x + stride * (j + 0.5), y)
+			i.label(str(j + 1), p, 32, Ink.WHITE if selected == j else Ink.NAVY, 1000, 49)
 		return
 	var label := words.t("choose")
 	if selected >= 0:

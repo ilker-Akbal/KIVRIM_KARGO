@@ -1,0 +1,13 @@
+{
+  "id": 121,
+  "size": [5, 5],
+  "start": [[3, 1], [2, 1], [2, 2], [3, 2], [3, 3], [2, 3], [2, 4], [1, 4]],
+  "target": [[2, 0], [3, 0], [1, 1], [2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2]],
+  "blocked": [[0, 4]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Taş basamak",
+  "title_en": "Stone step",
+  "tip_tr": "Alt köşedeki kayadan uzaklaşırken üstteki dört paketi içeride tutabilirsin.",
+  "tip_en": "You can move away from the lower rock while keeping the top four parcels inside."
+}
