@@ -1,0 +1,21 @@
+# iOS derleme hazırlığı · 0.6.0 (6)
+
+**iOS BUILD BLOCKED.** Çalışma makinesi Windows. Kullanıma açık bir macOS/Xcode ortamı, doğrulanmış Team ID, Bundle ID, imzalama sertifikası veya provisioning profile bulunmuyor. Xcode projesi, IPA, simülatör, cihaz ve TestFlight sonuçları **NOT TESTED**.
+
+## Projede hazırlananlar
+
+- [iOS ön ayarı](../export_presets.cfg) yalnız Xcode projesi üretir. Sürüm 0.6.0, yapı 6. iPhone ve iPad birlikte seçildi. Bu bir teknik test kapsamıdır. Yayında desteklenecek cihazlar, özellikle iPad yerleşimi ve çoklu görev uyumluluğu doğrulamayı bekliyor.
+- [Uygulama](../project.godot) dikey, Compatibility ve 720×1280 tasarım alanı kullanıyor. [Yerleşim](../scripts/main.gd) mobil güvenli alanı pencereye dönüştürüyor ve geniş ekranda panoyu ortalıyor. Android ve sentetik çentik denetimleri iOS'a özgü Dynamic Island, ana ekran göstergesi ve iPad pencere davranışını kanıtlamaz.
+- [1024×1024 PNG](../assets/brand/ios-1024.png) opak RGB, tam kare, önceden yuvarlanmamış köşeli. Kaynak [SVG](../assets/parcel.svg) ve [üretim betiği](../tools/brand.gd) depoda. Xcode tek büyük görselden boyutları türetebilir. Açık, koyu ve renkli simge görünümlerini [Apple simge yönergesi](https://developer.apple.com/design/human-interface-guidelines/app-icons) ve [Xcode simge ayarları](https://developer.apple.com/documentation/xcode/configuring-your-app-icon) ile denetleyin.
+- Kamera, mikrofon ve fotoğraf açıklamaları boş. Takip kapalı. Gerçek derleme sonrası Info.plist, yetkiler, bağlı çatılar ve PrivacyInfo.xcprivacy içindeki gerekli neden API'lerini inceleyin. Erişilmeyen veriler için izin eklemeyin. [Gizlilik kontrolü](GIZLILIK_VE_IZINLER.md) iOS paket düzeyinde henüz tamamlanmadı.
+
+## Yerel doğrulama ve macOS işlemi
+
+`python -B tools/ios_project.py` kimlik girmeden kaynak ayarlarını ve ikonun PNG başlığını sınar. Windows'ta geçti. [Godot 4.7 iOS dışa aktarma yönergesi](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_ios.html) macOS, Xcode, dışa aktarma şablonları, geçerli takım ve uygulama kimlikleri gerektirir. [Apple yükleme şartları](https://developer.apple.com/support/upcoming-requirements/) 28 Nisan 2026'dan beri Xcode 26 veya daha yenisini ve iOS/iPadOS 26 ya da daha yeni SDK'yı gerektirir. Bu koşul uygulamanın çalışacağı en eski işletim sistemi sürümünü belirlemez.
+
+1. Temiz bir macOS çalışma kopyasına Godot 4.7.2 stable, eşleşen şablonları ve Xcode'u kurun. `xcode-select -p`, `xcodebuild -version`, `xcrun --sdk iphoneos --show-sdk-version` ve `xcrun simctl list devices available` çıktılarını doğrulayın.
+2. Apple hesabında kayıtlı on karakterlik Team ID'yi ve bu uygulamaya ait benzersiz kimliği geçici ortam değişkenlerinde sağlayın. Betik `KK_APPLE_TEAM_ID` ve `KK_IOS_BUNDLE_ID` kullanır. Android kimliğinin Apple'da kayıtlı olduğu varsayılmadı. Gerekirse `GODOT` ile çalıştırılabilir dosyayı belirtin.
+3. [macOS betiğini](../tools/ios_project.py) `python3 -B tools/ios_project.py --build` ile çalıştırın. Tek başına çalıştırılmalıdır. Kimlikler yalnız dışa aktarım sırasında ön ayara yazılır ve işlemden sonra dosya geri yüklenir. Betik `build/ios/sim-*` içinde Xcode projesi ve imzasız simülatör uygulaması arar. Çıktıyı inceleyin. macOS adımı bu sürümde çalıştırılmadı.
+4. Başarı halinde ayrılmış iPhone ve iPad simülatörlerinde `xcrun simctl install "$UDID" "$APP"` ve `xcrun simctl launch "$UDID" "$KK_IOS_BUNDLE_ID"` çalıştırın. Her ikisinde önce Türkçe, ardından Ayarlar üzerinden İngilizceyi seçip kapatın ve tekrar açın. 001, 054 ve 153'ü, büyük metni, güvenli alanı, sesi, ipucunu, kilit ekranından dönüşü ve yeniden açılışta kayıtları test edin. Ekran görüntülerini `xcrun simctl io "$UDID" screenshot "$OUTPUT"` ile alın.
+5. [App Store ekran boyutlarına](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications) uygun gerçek iPhone ve iPad çekimleri gerekiyor. Kabul edilen dikey örnekler 1320×2868 ve 2064×2752. Android çekimleri iOS görseli olarak kullanılmadı.
+6. Gerçek cihaz veya arşiv için doğrulanmış App ID, takım, uygun sertifika, imza ve provisioning eşleşmeli. Yalnız yerel hazırlık yapıldı. Uzak depo, otomatik yükleme, App Store Connect kaydı ve TestFlight gönderimi yok.

@@ -28,6 +28,7 @@ func _run() -> void:
 	_check(_test_v3(path), "completed the v0.3.0 upgrade test")
 	_check(_test_accessibility(path), "completed the preferences test")
 	_check(_test_v4(path), "completed the v0.4.0 upgrade test")
+	_check(_test_v5(path), "completed the v0.5.0 compatibility test")
 	_check(_test_economy(path), "completed the 162-stamp campaign")
 	_check(_test_meta_recovery(path), "completed the cosmetic recovery test")
 	_check(_test_mixed_purchases(path), "completed the mixed purchases test")
@@ -344,6 +345,69 @@ func _test_v4(path: String) -> bool:
 		profile.load_data()
 		_check(profile.balance == count - spent and profile.unlocked == count + 1,
 			"recover a v4 backup under the old cap")
+	return true
+
+
+func _test_v5(path: String) -> bool:
+	# Commit 2a2ef08 produced both fixtures via complete(), upgrade() and
+	# buy_plate(). They share unlocked=162, but only one has won the finale.
+	var expected := {}
+	for reference in ["levels_v2.tsv", "levels_v3.tsv", "levels_v5.tsv"]:
+		var file := FileAccess.open("res://tests/fixtures/" + reference, FileAccess.READ)
+		if file == null:
+			return false
+		file.get_line()
+		while file.get_position() < file.get_length():
+			var row := file.get_csv_line("\t")
+			if row.size() == 11:
+				expected[row[0]] = int(row[1])
+		file.close()
+	_check(Profile.VERSION == 5 and expected.size() == 162, "unchanged v5 schema and all score references")
+	var complete := FileAccess.get_file_as_string("res://tests/fixtures/profile-v5-162.json")
+	for count in [161, 162]:
+		var source := FileAccess.get_file_as_string("res://tests/fixtures/profile-v5-%d.json" % count)
+		var finished: bool = count == 162
+		var records := expected.duplicate()
+		if not finished:
+			records.erase("162")
+		_write(path, source)
+		_write(path + ".bak", "{")
+		var player := Profile.new(path)
+		player.load_data()
+		_check(FileAccess.get_file_as_string(path) == source, "v5 open leaves the save unchanged")
+		_check(player.unlocked == 162 and player.completed == range(1, count + 1)
+			and player.best == records and player.last_route == 18, "v5 progress and exact BFS scores")
+		_check(player.language == "tr" and player.high_contrast and player.text_size == 1
+			and not player.animations, "v5 language and display preferences")
+		_check(not player.sound and player.master_volume == 64 and player.effects_volume == 37,
+			"v5 mute and both independent volumes")
+		_check(player.earned == count and player.spent == (162 if finished else 153)
+			and player.balance == (0 if finished else 8), "v5 earned, spent and available stamps")
+		_check(player.stages == [3, 3, 3, 3, 3, 3] and player.plates == range(13, 19 if finished else 18),
+			"v5 all station purchases and exact plate ownership")
+		for route in range(1, 19):
+			var won: bool = route < 18 or finished
+			_check(player.route_unlocked(route) and player.route_progress(route) == (9 if won else 8)
+				and player.card_unlocked(route) == won, "v5 route %d and matching card" % route)
+			if route >= 13:
+				_check(player.plate_owned(route) == won and player.plate_unlocked(route) == won
+					and not player.buy_plate(route), "v5 plate %d availability and ownership" % route)
+		_check(player.save() and JSON.parse_string(FileAccess.get_file_as_string(path)) == JSON.parse_string(source),
+			"v5 save round trip keeps all fields and checksum")
+		_write(path, "{")
+		player = Profile.new(path)
+		player.load_data()
+		_check(player.best == records and player.earned == count and player.high_contrast,
+			"v5 recover the matching campaign from backup")
+		if not finished:
+			_check(player.complete(162, expected["162"]) and player.balance == 9 and player.card_unlocked(18),
+				"v5 pending final earns exactly the last stamp and card")
+			_check(player.buy_plate(18) and player.balance == 0, "v5 last nine stamps fund the final plate")
+		_check(player.complete(162, 20) and player.best == expected and player.earned == 162
+			and player.balance == 0, "v5 replay cannot replace a record or pay twice")
+		_check(JSON.parse_string(FileAccess.get_file_as_string(path)) == JSON.parse_string(complete)
+			and FileAccess.get_file_as_string(path) == FileAccess.get_file_as_string(path + ".bak"),
+			"v5 repaired save and backup match the original completed campaign")
 	return true
 
 

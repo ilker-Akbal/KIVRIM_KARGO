@@ -10,6 +10,7 @@ const Quality = preload("res://tests/quality.gd")
 const REPORT := "res://docs/COZUM_RAPORU.md"
 const BASELINE := "res://tests/fixtures/levels_v2.tsv"
 const V3_EXTENSION := "res://tests/fixtures/levels_v3.tsv"
+const V5_EXTENSION := "res://tests/fixtures/levels_v5.tsv"
 # v0.1.0 reference values for minimum moves, visited states, shortest paths and finals.
 const LEGACY := [
 	[1,10,1,2], [2,10,2,1], [2,27,2,4], [3,33,4,1], [3,51,2,4], [3,47,1,4],
@@ -262,9 +263,9 @@ func _test_delivery() -> void:
 		_check(not Rules.delivery_ok(level, [level.socket - direction, level.socket]), "reverse link")
 
 
-## v0.4.0 (b9c0c2e) reused the v0.2 and v0.3 levels and measurements.
-## The second fixture completes the baseline without duplicating those rows.
-## Both cover metrics, a route, normalized JSON, the action graph with
+## v0.5.0 (2a2ef08) reproduced the v0.2 and v0.3 rows exactly.
+## Its third fixture completes the baseline without duplicating those rows.
+## All cover metrics, a route, normalized JSON, the action graph with
 ## board coordinates, and live hints from every sampled position.
 func _baseline(path: String) -> Dictionary:
 	var reference := {}
@@ -281,7 +282,7 @@ func _baseline(path: String) -> Dictionary:
 
 
 func _regression(level: Dictionary, result: Dictionary, hints: String, reference: Dictionary) -> void:
-	var label := "b9c0c2e %03d " % level.id
+	var label := "2a2ef08 %03d " % level.id
 	var row: PackedStringArray = reference.get(level.id, PackedStringArray())
 	_check(row.size() == 11, label + "baseline present")
 	if row.size() != 11:
@@ -311,6 +312,8 @@ func _test_campaign(count: int) -> void:
 	_check(baseline.size() == Quality.V2_COUNT, "complete v0.2.0 baseline")
 	baseline.merge(_baseline(V3_EXTENSION))
 	_check(baseline.size() == Quality.BASE and Quality.BASE == 108, "complete v0.4.0 reference")
+	baseline.merge(_baseline(V5_EXTENSION))
+	_check(baseline.size() == 162, "complete v0.5.0 reference")
 	if count == Levels.COUNT:
 		_check(Levels.COUNT == 162 and Array(DirAccess.get_files_at("res://data/levels")).filter(
 			func(path: String) -> bool: return path.ends_with(".json")).size() == 162, "162 JSON assets")
@@ -338,9 +341,8 @@ func _test_campaign(count: int) -> void:
 		_check(result.graph[0].distance == result.path.size(), name + " exact reverse distance")
 		_check(_exact_costs(level, result.graph), name + " costs at every reachable state")
 		var hints := _test_hints(level, result)
-		if id <= Quality.BASE:
-			_regression(level, result, hints, baseline)
-		else:
+		_regression(level, result, hints, baseline)
+		if id > Quality.BASE:
 			_test_family(level, result)
 		var seen := {}
 		_walk(game, seen)
@@ -405,6 +407,8 @@ func _test_campaign(count: int) -> void:
 		_check(_quality.v2_misleading == 23, "v2 misleading openings")
 		_check(_quality.risk_ok and _quality.risks.size() == 3, "risk measurements")
 	if _verified == Levels.COUNT and _failures == 0:
+		_check([_turns, _states, _previews, _hints] == [1440, 34204, 458644, 1829],
+			"2a2ef08 replay, reachable states, preview and suggestion totals")
 		_test_new_routes()
 	if _verified == Levels.COUNT and _failures == 0:
 		_write_report(rows)
@@ -625,7 +629,7 @@ func _route_text(path: Array) -> String:
 
 
 func _write_report(rows: PackedStringArray) -> void:
-	var body := """# KIVRIM KARGO · v0.5.0 · Çözüm ve karar analizi
+	var body := """# KIVRIM KARGO · v0.6.0 · Çözüm ve karar analizi
 
 Godot %s ile %d/%d bölüm doğrulandı. BFS toplam %d ayrı durum inceledi.
 Her bölümden bir en kısa çözüm seçildi ve bu çözümler gerçek oyun kodunda
@@ -634,16 +638,18 @@ erişilen tüm durumlarda %d yön ve eklem seçiminin önizlemesi, hamle sonucu
 ve geri alma davranışı denetlendi. Dönüş ve yansımalar hesaba katıldığında
 aynı düzeni tekrarlayan bölüm bulunmadı.
 
-**İlk 108 bölüm korundu.** Her bölüm için v0.4.0 (`b9c0c2e`) ile
+**162 bölümün tamamı korundu.** Her bölüm için v0.5.0 (`2a2ef08`) ile
 karşılaştırılan JSON özeti, altı BFS ölçümü, örnek çözüm, tüm erişilebilir
 konumlar, geçerli hamleler ve kazanma durumları aynı kaldı. JSON özetinde
-satır sonları eşitlendi. v0.4.0'ın kullandığı referanslar 001–054 için
+satır sonları eşitlendi. v0.5.0 kaynaklarından yeniden hesaplanan ilk
+108 satır önceki referanslarla bire bir eşleşti. 001–054 için
 [`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv), 055–108 için
-[`levels_v3.tsv`](../tests/fixtures/levels_v3.tsv) dosyasında.
+[`levels_v3.tsv`](../tests/fixtures/levels_v3.tsv), 109–162 için
+[`levels_v5.tsv`](../tests/fixtures/levels_v5.tsv) kullanıldı.
 
 İpuçları başlangıçta, her geçerli ilk hamleden sonra ve örnek yolların
 devamında sınandı. Önerilen %d hamlenin her biri kalan en az hamle sayısını
-bir azalttı. İlk 108 bölümdeki 1179 öneride eklem ve yön v0.4.0 ile aynı.
+bir azalttı. Her örnekte eklem ve dönüş yönü v0.5.0 ile aynı kaldı.
 
 Eklemler sabit paketten başlayarak oyunda ve bu raporda 1'den, kodda 0'dan
 sayılır. ↻ sağa, ↺ sola 90° dönüşü gösterir.
@@ -671,7 +677,7 @@ ipuçları ve dokunmatik kullanım ayrıca oyun testinde değerlendirilmelidir.
 Raporu yeniden üretmek için proje kökünde şu komutu çalıştırın.
 
 ```powershell
-Godot_v4.7.2-stable_win64_console.exe --headless --path . -s res://tests/core_tests.gd
+Godot_v4.7.2-stable_win64_console.exe --headless --fixed-fps 60 --path . -s res://tests/core_tests.gd
 ```
 """ % [Engine.get_version_info().string, _verified, Levels.COUNT, _states, _turns,
 		_previews, _hints, _quality.summary(), "\n".join(rows), _quality.report()]

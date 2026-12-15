@@ -118,6 +118,7 @@ func _draw() -> void:
 			menus.stations(progress, upgrade_time < UPGRADE_DURATION)
 		"levels": menus.levels()
 		"settings": menus.settings()
+		"privacy": menus.privacy()
 		"help": menus.help()
 		"licenses": menus.licenses()
 		"play", "win":
@@ -257,7 +258,7 @@ func _back() -> void:
 			if OS.has_feature("android"):
 				get_tree().quit()
 		"help": _show(_return_to)
-		"licenses": _show("settings")
+		"licenses", "privacy": _show("settings")
 		"plates": _show("album")
 		"album": _show(_album_from)
 		"levels": _routes_for(menus.route)
@@ -385,7 +386,7 @@ func _activate(action: String) -> void:
 				_result(true)
 			elif page == "win":
 				reward_time = Menus.REVEAL
-		"settings": _show(action)
+		"settings", "privacy": _show(action)
 		"hint": _hint()
 		"help":
 			_return_to = page

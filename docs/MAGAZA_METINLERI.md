@@ -1,0 +1,154 @@
+# KIVRIM KARGO · Mağaza metinleri · 0.6.0
+
+**PARTIAL** · Her alanın kutu içindeki metni kopyalanabilir. Metinler yerel taslaktır. Mağaza hesaplarına girilmedi. iOS metinleri, gerçek iOS sürümündeki özellikler doğrulandıktan sonra kullanılmalı.
+
+| Alan | Google Play | App Store |
+|---|---|---|
+| 1 · Ad | 30 karakter | 2–30 karakter |
+| 2 · Alt başlık | — | 30 karakter |
+| 3 · Kısa açıklama | 80 karakter | — |
+| 4 · Açıklama ve ana özellikler | 4.000 karakter | 4.000 karakter, düz metin |
+| 5 · Tanıtım | — | 170 karakter |
+| 6 · Anahtar kelimeler | Ayrı alan yok | 100 bayt, virgüller dahil |
+| 7 · Destek | Destek sayfası için | Destek sayfası için |
+| 8 · Sürüm notları | Dil başına 500 Unicode karakteri | Güncellemede 4.000 karakter |
+
+[Google Play liste alanları ve iletişim](https://support.google.com/googleplay/android-developer/answer/9859152?hl=en) ile [sürüm notları](https://support.google.com/googleplay/android-developer/answer/9859348?hl=en) için ortak sürüm notunu 500 karakterle sınırladık. Büyük harfler [oyunun kendi adının](../project.godot) parçasıdır. Başlığa veya kısa açıklamaya fiyat, sıralama ya da arama terimleri eklemeyin. [Google Play meta veri kuralları](https://support.google.com/googleplay/android-developer/answer/9898842?hl=en) geçerlidir.
+
+Apple'ın [ad ve alt başlık](https://developer.apple.com/help/app-store-connect/reference/app-information/app-information/) ile [sürüm alanları](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/) belgelerini esas aldık. İlk App Store sürümünde yenilik alanı açılmaz. [Ürün sayfası rehberindeki](https://developer.apple.com/app-store/product-page/) 100 karakterin yanında anahtar kelimeler için 100 UTF-8 bayt sınırını da uyguluyoruz.
+
+**BLOCKED** · Yayıncıdan doğrulanmış Google Play destek e-postası, gerçek iletişim bilgilerine ulaşan Apple destek URL'si ve iki mağaza için herkese açık [gizlilik politikası](GIZLILIK_VE_IZINLER.md) URL'si gerekiyor. Aşağıdaki yardım metinleri bu adreslerin yerini tutmaz.
+
+Proje kökünde `python -B tools/check_copy.py` iki dildeki alanların doluluğunu ve uzunluklarını denetler. Satır sonları birer karakter sayılır. Destek metni için ölçüm bilgi amaçlıdır.
+
+## TR · Türkçe
+
+### 1 · Uygulama adı
+
+```text
+KIVRIM KARGO
+```
+
+### 2 · App Store alt başlığı
+
+```text
+Paket zincirini kıvır
+```
+
+### 3 · Google Play kısa açıklaması
+
+```text
+Paket zincirini kıvır, her paketi çerçeveye sığdır. 162 çevrim dışı bulmaca.
+```
+
+### 4 · Açıklama ve ana özellikler
+
+```text
+Son paket için bir kare eksik. Zinciri biraz açsan hepsi sığar mı?
+
+Sarı bir ekleme dokun. Önce sola ve sağa dönünce paketlerin nereye ineceğine bak. Yönünü seçtiğinde eklemden sonraki paketler birlikte havalanıp 90 derece döner. Bir engelin üzerinden geçebilirsin ama üstüne inemezsin.
+
+Bütün paketleri yeşil çerçeveye sığdır. Yıldızlı kareyi son pakete ayır. Yanında bir ok varsa sondan bir önceki paket de okun olduğu kareye gelmeli.
+
+• Sabah Postası’ndan Kutup Işıkları’na uzanan 18 posta rotasında 162 farklı bulmaca çöz.
+• Süre sınırı olmadan düşün. İpucu almak ve hamlelerini geri almak ücretsiz.
+• Her rotanın dokuz teslimatını bitir, albümün için resimli bir kart kazan. Toplam 18 kart var.
+• Her bölümü ilk kez tamamladığında bir pul kazan. Pullarınla 6 istasyonu üçer aşamada geliştir ve son rotalara ait 6 altın plakayı vitrinine ekle.
+• Bir bulmacayı yeniden açıp daha az hamleyle bitirmeyi dene.
+
+İnternet bağlantısı veya hesap gerekmez. İlerlemen cihazında saklanır. Reklam ve uygulama içi satın alma yoktur.
+
+Türkçe veya İngilizce oyna. Üç metin boyutundan birini seçebilir, yüksek kontrastı açabilir ve animasyonları kapatabilirsin.
+```
+
+### 5 · App Store tanıtım metni
+
+```text
+Çan Avlusu’ndan Turna Gölü’ne doğru yola çık. Bir sonraki dönüşü önizle, teslimatlarını tamamla ve resimli kartlarını albümünde biriktir.
+```
+
+### 6 · App Store anahtar kelimeleri
+
+```text
+mantık,paket,posta,teslimat,geometri,döndürme,katlama,çevrim dışı,zeka
+```
+
+### 7 · Destek sayfası
+
+```text
+Paketler çerçevede olduğu hâlde teslimat bitmedi mi? Son paketin yıldızda olduğuna bak. Yıldızın yanında bir ok varsa önceki paket o karede olmalı. İpucu düğmesi bir hamle önerir. Dönüşü sen yaparsın.
+
+İlerlemen cihazında saklanır. Sorun giderirken uygulama verilerini silme. Yardım isterken bölüm numarasını, oyun sürümünü ve sorundan hemen önce yaptığın hamleyi belirt. Kayıt dosyanı veya kişisel bilgilerini gönderme.
+```
+
+### 8 · Sürüm notları
+
+```text
+Uygulama simgesini yeniledik. Ayarlar üzerinden oyunun hangi bilgileri cihazında tuttuğunu çevrim dışı okuyabilirsin. 162 bulmaca, en iyi hamle sayıları ve koleksiyonun korunuyor.
+```
+
+## EN · English
+
+### 1 · App name
+
+```text
+KIVRIM KARGO
+```
+
+### 2 · App Store subtitle
+
+```text
+Fold a chain of parcels
+```
+
+### 3 · Google Play short description
+
+```text
+Fold linked parcels to fit the frame in 162 offline puzzles.
+```
+
+### 4 · Description and key features
+
+```text
+You’re one square short of fitting the last parcel. What if you unfold the chain a little first?
+
+Tap a yellow joint to preview where the parcels would land after a left or right turn. Pick a direction and every parcel beyond the joint lifts up and turns 90 degrees. You can swing over a block as long as you land clear of it.
+
+Fit every parcel inside the green frame. Save the star for the last parcel. If there’s an arrow beside the star, the parcel just before it belongs on the arrow.
+
+• Solve 162 different puzzles across 18 mail routes, from Morning Mail to Aurora.
+• Take your time. There’s no timer, and hints and undo are free.
+• Finish all nine deliveries on a route to earn an illustrated card. Collect all 18 in your Delivery Album.
+• Earn a stamp the first time you solve each puzzle. Spend your stamps on three upgrades at each of 6 stations and 6 gold plaques from the final routes.
+• Replay a puzzle and see if you can finish in fewer moves.
+
+Play offline without an account. Progress stays on your device. There are no ads or in-app purchases.
+
+Play in English or Turkish. Choose from three text sizes, turn on high contrast or switch off animations.
+```
+
+### 5 · App Store promotional text
+
+```text
+Follow the mail route from Bell Court to Crane Lake. Preview your next turn, finish each delivery and fill your album with illustrated cards.
+```
+
+### 6 · App Store keywords
+
+```text
+puzzle,logic,mail,delivery,geometry,rotate,spatial,offline,postcard,stamp
+```
+
+### 7 · Support page
+
+```text
+All the parcels fit but the delivery is still open? Check that the last parcel sits on the star. If there’s an arrow, place the parcel just before it on that square. Tap Hint for a suggested move, then choose the direction yourself.
+
+Your progress is stored on this device. Keep the app data intact while troubleshooting. If you need help, include the level number, game version and the last move you made before the problem. Please leave out personal details and save files.
+```
+
+### 8 · Release notes
+
+```text
+We’ve updated the app icon. You can now open Settings to read what the game stores on your device, even when you’re offline. All 162 puzzles, your best move counts and your collection carry over.
+```

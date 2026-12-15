@@ -1,6 +1,6 @@
 # Build an isolated profiling APK from this checkout. No SDK settings or keys copied.
 param(
-    [ValidateSet('benchmark','gallery','empty')][string] $Mode='benchmark',
+    [ValidateSet('benchmark','gallery','store','empty')][string] $Mode='benchmark',
     [string] $Godot='Godot_v4.7.2-stable_win64_console.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -20,7 +20,7 @@ $version = [regex]::Match($original,'config/version="([\d.]+)"').Groups[1].Value
 $entry = $original.Replace('res://scenes/main.tscn',"res://kivrim_$Mode.tscn")
 $testPresets = $originalPresets.Replace('com.kivrimkargo.game',"com.kivrimkargo.lab.$Mode")
 if (!$version -or ($entry -eq $original) -or ($testPresets -eq $originalPresets)) { throw 'Unexpected project layout' }
-$testRoot = Join-Path $root 'build\scratch\phase5'
+$testRoot = Join-Path $root 'build\scratch\phase6'
 New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
 if (!(Test-Path -LiteralPath (Join-Path $root 'build\.gdignore'))) {
     New-Item -ItemType File -Path (Join-Path $root 'build\.gdignore') | Out-Null

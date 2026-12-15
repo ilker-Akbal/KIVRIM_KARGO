@@ -50,6 +50,24 @@ var _last_area := Vector2.ZERO
 var _last_style := Vector2i.ZERO
 var _line_size := 0
 var _lines: Array[String] = []
+# Buffer runs of non-overlapping labels so drawing each button does not
+# require two texture changes. Storage is reused across frames.
+var _batch := false
+var _text_count := 0
+var _labels: Array[Array] = []
+
+
+func begin_labels() -> void:
+	assert(not _batch)
+	_batch = true
+
+
+func end_labels() -> void:
+	for index in _text_count:
+		var row := _labels[index]
+		c.draw_string(row[0], row[1], row[2], HORIZONTAL_ALIGNMENT_LEFT, -1, row[3], row[4])
+	_text_count = 0
+	_batch = false
 
 
 func _init(canvas: Control) -> void:
@@ -186,7 +204,18 @@ func _text(s: String, p: Vector2, fs: int, color: Color, weight: int, max_width:
 		elif color in [CORAL, RUST, DANGER]:
 			color = BRICK
 	var baseline := p + Vector2((align - 1) * length / 2.0, (face.get_ascent(fs) - face.get_descent(fs)) / 2.0)
-	c.draw_string(face, baseline.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+	if not _batch:
+		c.draw_string(face, baseline.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+		return
+	if _text_count == _labels.size():
+		_labels.append([null, null, null, null, null])
+	var row := _labels[_text_count]
+	row[0] = face
+	row[1] = baseline.round()
+	row[2] = s
+	row[3] = fs
+	row[4] = color
+	_text_count += 1
 
 
 func paragraph(s: String, area: Rect2, fs := 28, color := NAVY, align := 1, weight := 700) -> void:

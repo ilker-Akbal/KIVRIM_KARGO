@@ -1,4 +1,4 @@
-# KIVRIM KARGO · v0.5.0 · Çözüm ve karar analizi
+# KIVRIM KARGO · v0.6.0 · Çözüm ve karar analizi
 
 Godot 4.7.2-stable (official) ile 162/162 bölüm doğrulandı. BFS toplam 34204 ayrı durum inceledi.
 Her bölümden bir en kısa çözüm seçildi ve bu çözümler gerçek oyun kodunda
@@ -7,21 +7,23 @@ erişilen tüm durumlarda 458644 yön ve eklem seçiminin önizlemesi, hamle son
 ve geri alma davranışı denetlendi. Dönüş ve yansımalar hesaba katıldığında
 aynı düzeni tekrarlayan bölüm bulunmadı.
 
-**İlk 108 bölüm korundu.** Her bölüm için v0.4.0 (`b9c0c2e`) ile
+**162 bölümün tamamı korundu.** Her bölüm için v0.5.0 (`2a2ef08`) ile
 karşılaştırılan JSON özeti, altı BFS ölçümü, örnek çözüm, tüm erişilebilir
 konumlar, geçerli hamleler ve kazanma durumları aynı kaldı. JSON özetinde
-satır sonları eşitlendi. v0.4.0'ın kullandığı referanslar 001–054 için
+satır sonları eşitlendi. v0.5.0 kaynaklarından yeniden hesaplanan ilk
+108 satır önceki referanslarla bire bir eşleşti. 001–054 için
 [`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv), 055–108 için
-[`levels_v3.tsv`](../tests/fixtures/levels_v3.tsv) dosyasında.
+[`levels_v3.tsv`](../tests/fixtures/levels_v3.tsv), 109–162 için
+[`levels_v5.tsv`](../tests/fixtures/levels_v5.tsv) kullanıldı.
 
 İpuçları başlangıçta, her geçerli ilk hamleden sonra ve örnek yolların
 devamında sınandı. Önerilen 1829 hamlenin her biri kalan en az hamle sayısını
-bir azalttı. İlk 108 bölümdeki 1179 öneride eklem ve yön v0.4.0 ile aynı.
+bir azalttı. Her örnekte eklem ve dönüş yönü v0.5.0 ile aynı kaldı.
 
 Eklemler sabit paketten başlayarak oyunda ve bu raporda 1'den, kodda 0'dan
 sayılır. ↻ sağa, ↺ sola 90° dönüşü gösterir.
 
-## 109–162 · Yeni altı rota
+## 109–162 · Son altı rotanın v0.5.0 ile karşılaştırması
 
 Bu bölümlerde 12761 ayrı duruma erişildi. Birer en kısa çözümün toplam 532 hamlesi
 oyun kodunda yeniden oynandı. İnsan oyuncu testi **NOT TESTED**.
@@ -45,7 +47,7 @@ kümesini doldurarak kazanabiliyor. Her farklı son şekle giden bir yol
 oyun koduyla doğrulandı.
 
 **Çerçeve.** 055–108'in tamamında içerideki paket sayısı bir noktada
-azalmak zorundaydı. Yeni rotalarda bu durum 37 bölümde sürüyor (110, 112, 114, 116–117, 119–120, 122–124, 126, 128–129, 131, 133–135, 137–139, 141–142, 144, 146–148, 150–153, 155–157, 159–162).
+azalmak zorundaydı. Son altı rotada bu durum 37 bölümde sürüyor (110, 112, 114, 116–117, 119–120, 122–124, 126, 128–129, 131, 133–135, 137–139, 141–142, 144, 146–148, 150–153, 155–157, 159–162).
 Kalan 17 bölümde sayı hiç azalmadan kazanılabiliyor (109, 111, 113, 115, 118, 121, 125, 127, 130, 132, 136, 140, 143, 145, 149, 154, 158).
 11 bölümde (109, 111, 113, 118, 121, 127, 132, 136, 145, 149, 158) içeri giren hiçbir paketi dışarı çıkarmadan kazanmak da mümkün.
 109. bölümde 3↺ 5↺ 2↻ 4↺ 6↺ 2↻ 6↺ dizisi bu koşulu sağlıyor.
@@ -733,5 +735,5 @@ ipuçları ve dokunmatik kullanım ayrıca oyun testinde değerlendirilmelidir.
 Raporu yeniden üretmek için proje kökünde şu komutu çalıştırın.
 
 ```powershell
-Godot_v4.7.2-stable_win64_console.exe --headless --path . -s res://tests/core_tests.gd
+Godot_v4.7.2-stable_win64_console.exe --headless --fixed-fps 60 --path . -s res://tests/core_tests.gd
 ```

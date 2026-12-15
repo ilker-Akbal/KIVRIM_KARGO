@@ -246,7 +246,7 @@ func _matrix() -> void:
 				_check(ui.words.language == lang and ui.ink.text_size == scale and ui.ink.high_contrast == contrast,
 					"active preferences after reload")
 				await _bounds()
-				for page in ["settings", "help", "back_ok", "licenses", "back", "back",
+				for page in ["settings", "help", "back_ok", "privacy", "back", "licenses", "back", "back",
 						"stations", "back", "album", "plates", "plate_13", "back", "back", "routes", "prev_routes"]:
 					await _tap(page)
 					if page not in ["back", "back_ok"]:

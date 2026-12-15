@@ -26,6 +26,7 @@ func _init(ink: Ink, language: Copy) -> void:
 func render(h: float, game: Game, selected: int, motion: Motion, time: float, suggestion: Dictionary) -> void:
 	var level := game.level
 	var top := 32.0 + (h - 1240) * 0.074
+	i.begin_labels()
 	i.button("back", Rect2(34, top, 88, 84), "", "back")
 	i.button("help", Rect2(598, top, 88, 84), "", "help")
 	var route := ceili(level.id / 9.0)
@@ -54,10 +55,12 @@ func render(h: float, game: Game, selected: int, motion: Motion, time: float, su
 		else:
 			i.ring(Vector2(406, info_y), 12, Ink.MUTED, 3)
 	i.label(words.t("moves") + "  %d" % game.moves, Vector2(664, info_y), 28, Ink.NAVY, 850, 230, -1)
+	i.end_labels()
 	var controls := h - 454 - (h - 1240) * 0.106
 	var start := info_y + 69
 	board.layout(Rect2(50, start, 620, controls - start - 41), game)
 	board.render(game, selected, motion, time)
+	i.begin_labels()
 	if motion.delivering:
 		i.button("skip", Rect2(152, controls, 416, 91), words.t("skip"), "next", Ink.TEAL, Ink.WHITE)
 	else:
@@ -74,16 +77,17 @@ func render(h: float, game: Game, selected: int, motion: Motion, time: float, su
 			i.box(r.grow(9), Ink.HONEY, 39)
 		i.button(key, r, words.t(key), key, bg, Ink.WHITE, 34, ready)
 		if dir == recommended:
-			i.disc(r.position+Vector2(282,18), 21, Ink.HONEY)
-			i.icon("check", r.position+Vector2(282,18), 26, Ink.DARK)
+			i.disc(r.position+Vector2(290,11), 21, Ink.HONEY)
+			i.icon("check", r.position+Vector2(290,11), 26, Ink.DARK)
 		if ready and motion.old.is_empty() and not board.preview(game, selected, dir).valid:
-			var p := r.position + Vector2(282, 18)
+			var p := r.position + Vector2(290, 11)
 			i.disc(p, 21, Ink.WHITE)
 			i.icon("close", p, 30, Ink.DANGER)
 	var by := controls + 337
 	i.button("undo", Rect2(35, by, 206, 89), words.t("undo"), "undo", Ink.WHITE, Ink.NAVY, 27, game.moves > 0 and not game.won)
 	i.button("hint", Rect2(256, by, 208, 89), words.t("hint"), "tip", Ink.HONEY, Ink.NAVY, 28, not game.won)
 	i.button("restart", Rect2(479, by, 206, 89), words.t("restart"), "restart", Ink.WHITE, Ink.NAVY, 27, not game.won)
+	i.end_labels()
 
 
 func _selection(y: float, game: Game, selected: int) -> void:

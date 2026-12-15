@@ -1,8 +1,10 @@
 # KIVRIM KARGO
 
-Godot 4.7.2 · Faz 5 · v0.5.0 · 162 bölüm · 18 posta rotası · Türkçe ve İngilizce
+Godot 4.7.2 · Faz 6 · v0.6.0 · 162 bölüm · 18 posta rotası · Türkçe ve İngilizce
 
-Windows'ta [ZIP'i](build/KivrimKargo-Windows-x64-0.5.0.zip) bir klasöre çıkarın ve `KivrimKargo.exe` dosyasını çalıştırın. `KivrimKargo.pck` aynı klasörde kalmalı. Android için [debug APK](build/android/KivrimKargo-debug.apk) hazır. Paketler yerel `build/` klasöründedir ve Git'e eklenmez.
+Windows'ta [ZIP'i](build/KivrimKargo-Windows-x64-0.6.0.zip) bir klasöre çıkarın ve `KivrimKargo.exe` dosyasını çalıştırın. `KivrimKargo.pck` aynı klasörde kalmalı. Android için [debug APK](build/android/KivrimKargo-debug.apk) hazır. Paketler yerel `build/` klasöründedir ve Git'e eklenmez.
+
+**Yayın durumu** [Hazırlık raporu](docs/YAYIN_HAZIRLIK_RAPORU.md) teknik sonuçları ve açık engelleri gösterir. Android hedefi API 36. [AAB](build/android/KivrimKargo-0.6.0-TEST-ONLY.aab) ve [bundan üretilen APK](build/android/KivrimKargo-0.6.0-TEST-ONLY-universal.apk) yalnızca geçici test imzası taşır. Debug kurulumunu güncellemek için debug APK kullanın. iOS için kaynak ön ayarı ve macOS derleme betiği bulunuyor. Mağazaya gönderim yapılmadı.
 
 **Devam Et** ile sıradaki teslimatı açın. Önceki bir bulmacaya dönmek için **Posta Rotaları** ekranından rotayı ve bölüm numarasını seçin. Her rota art arda gelen dokuz bölümden oluşur. İki sayfa arasında kaydırın ya da okları kullanın. **Son rota** en son oynadığınız rotayı açar. **Sıradaki** ilerlemenizi izler. Her iki sayfadan da albüme ulaşabilirsiniz. Rota içindeki sayıların altındaki değerler en iyi hamle sayılarınızı gösterir.
 
@@ -39,9 +41,9 @@ Albümde kart numarasına dokunabilir, oklarla veya yatay kaydırmayla ilerleyeb
 
 ## Eski kayıtlar
 
-v0.1.0, v0.2.0, v0.3.0 ve v0.4.0 ilerlemesi aynı `user://profile.json` dosyasından okunur. Eski rekorlar ve tercihler korunur. 16 bölüm bitirdiyseniz 17. bölüm, 16 pul ve bir kart hazırdır. 54 bölüm bitirdiyseniz 55. bölüm, toplam 54 kazanılmış pul ve altı kart hazırdır. 108 bölümü tamamladıysanız 109. bölüm, 12 kart ve eski harcamalardan kalan bakiye hazırdır. 107 teslimatınız varsa 108. bölüm açık kalır. Eski dosyalarda son rota bilgisi yoksa başlangıçta son tamamlanan bölümün rotası kullanılır. Açılışta ödül dağıtımı tekrarlanmaz. Android'de mevcut kaydı tutmak için aynı imza anahtarıyla üretilmiş APK'yı eski kurulumun üzerine yükleyin.
+v0.6.0 kayıt şeması v5 olarak kaldı. v0.1.0 ile v0.5.0 arasındaki ilerleme aynı `user://profile.json` dosyasından okunur. Eski rekorlar ve tercihler korunur. 16 bölüm bitirdiyseniz 17. bölüm, 16 pul ve bir kart hazırdır. 54 bölüm bitirdiyseniz 55. bölüm, toplam 54 kazanılmış pul ve altı kart hazırdır. 108 bölümü tamamladıysanız 109. bölüm, 12 kart ve eski harcamalardan kalan bakiye hazırdır. 107 teslimatınız varsa 108. bölüm açık kalır. Eski dosyalarda son rota bilgisi yoksa başlangıçta son tamamlanan bölümün rotası kullanılır. Açılışta ödül dağıtımı tekrarlanmaz. Android'de mevcut kaydı tutmak için aynı imza anahtarıyla üretilmiş APK'yı eski kurulumun üzerine yükleyin.
 
-[Kayıt kodu](scripts/services/profile.gd) dosyanın özgün sürümüne ait alanları, bölüm sırasını ve SHA-256 özetini doğrular. v5 biçimi bir sonraki başarılı kaydetmede yazılır. Kazanılan pul ve kartlar tamamlanan bölümlerden, harcamalar ise istasyon aşamalarından ve alınan plakalardan hesaplanır. Kayıt önce geçici dosyaya yazılır ve okunarak denetlenir. Ana dosya değiştirildikten sonra `.bak` kopyası yenilenir. Ana dosya okunamazsa yedek denenir. İki kopya da geçersizse oyun boş profille açılır. Yazma hatasında yeni teslimat bellekte tutulur, başarısız istasyon harcaması ise işlenmez.
+[Kayıt kodu](scripts/services/profile.gd) dosyanın özgün sürümüne ait alanları, bölüm sırasını ve SHA-256 özetini doğrular. v5 biçimi bir sonraki başarılı kaydetmede yazılır. Kazanılan pul ve kartlar tamamlanan bölümlerden, harcamalar ise istasyon aşamalarından ve alınan plakalardan hesaplanır. Kayıt önce geçici dosyaya yazılır ve okunarak denetlenir. Ana dosya değiştirildikten sonra `.bak` kopyası yenilenir. Ana dosya okunamazsa yedek denenir. İki kopya da geçersizse oyun boş profille açılır. Yazma hatasında yeni teslimat bellekte tutulur, başarısız istasyon ve plaka harcamaları işlenmez. **Ayarlar → Gizlilik** üzerinden yerel kayıt ve Android kimliğiyle ilgili açıklamayı açabilirsiniz.
 
 ## Geliştirme ve doğrulama
 
@@ -64,12 +66,17 @@ $gd = 'Godot_v4.7.2-stable_win64_console.exe'
 
 Paketleme için motorun aynı sürümdeki dışa aktarma şablonları gerekiyor. Android için Godot'ta Android SDK, JDK ve debug imza anahtarı tanımlanmalı. Tek hedef seçmek için `-Target Windows` veya `-Target Android` kullanılabilir.
 
-Tam çekirdek testi 162 bölümü çözer. İlk 108 bölümün verilerini, en kısa yolları, tüm durum geçişlerini ve örnek ipuçlarını [ilk 54 bölüm](tests/fixtures/levels_v2.tsv) ve [sonraki 54 bölüm](tests/fixtures/levels_v3.tsv) için saklanan referanslarla karşılaştırır ve çözüm raporunu yeniden üretir. `--legacy` ilk 16 bölümü, `--v2` ilk 54 bölümü, `--v4` ilk 108 bölümü çalıştırır. Tam test bu regresyon kontrollerini de içerir. Çizim testi, istasyon aşamaları ve kartlardaki şekillerin renklerden bağımsız geometrisini denetler. Arayüz ve kayıt testleri geçici profiller kullanır. Bölüm JSON dosyalarında isteğe bağlı `entry` alanı yıldızdan sondan bir önceki pakete giden birim vektördür. Örneğin `[0,-1]` için yıldızın üst hücresi gerekir ve ekrandaki ok aşağı bakar.
+Tam çekirdek testi 162 bölümü çözer. Tüm JSON özetlerini, en kısa yolları, durum geçişlerini, kazanma durumlarını ve 1.829 örnek ipucunu v0.5.0 referanslarıyla karşılaştırıp [çözüm raporunu](docs/COZUM_RAPORU.md) üretir. Referanslar [001–054](tests/fixtures/levels_v2.tsv), [055–108](tests/fixtures/levels_v3.tsv) ve [109–162](tests/fixtures/levels_v5.tsv) olarak ayrılmıştır. `--legacy` ilk 16 bölümü, `--v2` ilk 54 bölümü, `--v4` ilk 108 bölümü çalıştırır. Tam test bu regresyon kontrollerini de içerir. Çizim testi, istasyon aşamaları ve kartlardaki şekillerin renklerden bağımsız geometrisini denetler. Arayüz ve kayıt testleri geçici profiller kullanır. Bölüm JSON dosyalarında isteğe bağlı `entry` alanı yıldızdan sondan bir önceki pakete giden birim vektördür. Örneğin `[0,-1]` için yıldızın üst hücresi gerekir ve ekrandaki ok aşağı bakar.
+
+Windows'ta `.\tools\windows_smoke.ps1 -Version 0.6.0 -ReferenceDirectory .\build\windows` sıkıştırılmış paketi ayrı kullanıcı klasörleriyle test eder. Android test demeti için `python -B tools/android_aab.py --test-only` çalıştırılabilir. Test imzası her çalıştırmada değişir. Dağıtım anahtarı gerekmez. `python -B tools/ios_project.py` yalnızca ön ayarı ve ikonun biçimini denetler.
 
 Android ölçümü için `tools/lab.ps1 -Mode benchmark` ile ayrı test APK’sı oluşturun. Ardından `python -B tools/measure.py --serial emulator-5580 --runs 3` komutunda test emülatörünüzün seri numarasını kullanın. Soğuk ve sıcak sonuçlar ayrı yazılır. Senaryoları ve komutları [performans raporunda](docs/PERFORMANS_RAPORU.md) bulabilirsiniz.
 
-Android emülatöründe donanım hızlandırma tercih edilir. Doğrudan SwiftShader GLES 3.0 sürücüsünde boş sahnede de `GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)` hatası görüldü. Geçici emülatörde [ANGLE sürücüsü](https://chromium.googlesource.com/angle/angle/+/HEAD/doc/DevSetupAndroid.md#angle-for-a-single-opengl-es-app) yalnızca test paketi için seçildi. Denemeden sonra ayar geri alındı. Oyun cihazın sürücü ayarını değiştirmez.
+Android emülatöründe donanım hızlandırma tercih edilir. Doğrudan SwiftShader GLES 3.0 sürücüsünde boş sahnede de `GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)` hatası görüldü. Faz 4’te geçici emülatörde [ANGLE sürücüsü](https://chromium.googlesource.com/angle/angle/+/HEAD/doc/DevSetupAndroid.md#angle-for-a-single-opengl-es-app) yalnızca test paketi için seçildi. Denemeden sonra ayar geri alındı. Oyun cihazın sürücü ayarını değiştirmez.
 
+- [Android paket denetimleri](docs/ANDROID_YAYIN.md) ve [iOS hazırlığı](docs/IOS_DERLEME_HAZIRLIGI.md)
+- [TR/EN metinler](docs/MAGAZA_METINLERI.md) ve [Android görselleri](docs/magaza/README.md)
+- [Gizlilik, izinler ve yaş derecelendirmesi](docs/GIZLILIK_VE_IZINLER.md)
 - [Performans raporu ve yeniden ölçüm](docs/PERFORMANS_RAPORU.md)
 - [Oyuncu test planı](docs/OYUNCU_TEST_PLANI.md)
 - [Gelir modeli kararı](docs/GELIR_MODELI_KARARI.md)

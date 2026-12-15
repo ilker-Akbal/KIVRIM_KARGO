@@ -3,7 +3,14 @@ extends Control
 ## Samples the engine frame loop, not display scanout. Avoid fixed FPS and the
 ## headless renderer for reported results. The small marker keeps frames submitted.
 const Main = preload("res://scenes/main.tscn")
-const CASES := "ABCDEFGHIJK"
+const CASES := "KNMBCDEFGJQ"
+# Timed ordinary actions are kept separate from frame-driven saturation.
+const PLAY := ["joint_5", "left", "undo", "joint_2", "back", "level_53", "back", "level_54", "joint_5", "left", "undo"]
+const BROWSE := ["routes", "route_13", "back", "album", "swipe", "back", "back", "stations", "prev_stations"]
+const STEP_US := 570000
+var step := 0
+var next_us := 0
+var verified := false
 var warm := false
 var ui
 var data := {}
@@ -65,6 +72,27 @@ func _process(_delta: float) -> void:
 	if frame < 0:
 		return
 	match segment:
+		"N", "M":
+			var actions := PLAY if segment == "N" else BROWSE
+			if step < actions.size() and cpu_start >= next_us:
+				var key: String = actions[step]
+				if key == "swipe":
+					action_at = Time.get_ticks_usec()
+					for down in [true, false]:
+						var touch := InputEventScreenTouch.new()
+						touch.pressed = down
+						touch.position = ui.get_global_transform_with_canvas() * Vector2(205 if down else 498, 500)
+						get_viewport().push_input(touch, true)
+				elif key.begins_with("joint_"):
+					_tap(ui.play_view.board.joint_centers[int(key.trim_prefix("joint_"))])
+				else:
+					_navigate(key)
+				if key == "left" and ui.game.moves != 1 or key == "undo" and ui.game.moves != 0:
+					verified = false
+				if key == "swipe" and ui.menus.card != 12:
+					verified = false
+				step += 1
+				next_us = cpu_start + STEP_US
 		"B", "C":
 			if frame % 6 == 0:
 				var joint: int = (frame / 6) % (ui.game.cells.size() - 1)
@@ -124,7 +152,7 @@ func _after_render() -> void:
 	if segment.is_empty():
 		data["startup_us"] = now
 		data["pass"] = "cold"
-		segment = "A"
+		segment = CASES[0]
 		fence = now + 2200000
 		return
 	if fence:
@@ -140,9 +168,17 @@ func _after_render() -> void:
 	frame += 1
 	if frame == 0:
 		started = now
-	var stop := 120 if segment == "J" else 180
-	if frame >= stop or (segment != "J" and frame >= 40 and now-started > 18000000):
+	var stop := 180 if segment in ["B","C","D","E"] else (120 if segment == "J" else 60)
+	var done := frame >= stop
+	if segment in ["M","N"]:
+		done = step == (PLAY.size() if segment == "N" else BROWSE.size()) and now >= next_us
+	if done:
+		if segment == "N":
+			verified = verified and ui.page == "play" and ui.game.level.id == 54
+		if segment == "M":
+			verified = verified and ui.page == "stations" and ui.menus.station == 5
 		data.scenarios[segment] = {"frame_us":intervals, "process_us":work, "draw_calls":calls,
+			"verified":verified, "end_us":now,
 			"event_us":response, "level_us":scene_ms, "static_bytes":OS.get_static_memory_usage(),
 			"initial_bytes":start_bytes, "nodes":get_tree().get_node_count(), "page":ui.page, "events":response.size()}
 		var output := FileAccess.open("user://warm.json" if warm else "user://performance.json", FileAccess.WRITE)
@@ -158,7 +194,7 @@ func _after_render() -> void:
 				data["pass"] = "warm"
 				data.erase("startup_us")
 				data.scenarios = {}
-				segment = "A"
+				segment = CASES[0]
 				fence = now+2200000
 				return
 			RenderingServer.frame_post_draw.disconnect(_after_render)
@@ -167,7 +203,7 @@ func _after_render() -> void:
 			print("KKLAB DONE")
 			return
 		segment = CASES[next]
-		fence = now+250000
+		fence = now+100000
 
 
 func _setup() -> void:
@@ -179,7 +215,10 @@ func _setup() -> void:
 	scene_ms = []
 	frame = -6
 	ui.motion.clear()
-	ui.visible = segment != "K"
+	ui.visible = segment not in ["K","Q"]
+	verified = true
+	step = 0
+	next_us = 0
 	ui.profile.unlocked = 108
 	ui.profile.completed.assign(range(1,109))
 	ui.profile.best.clear()
@@ -187,6 +226,16 @@ func _setup() -> void:
 		ui.profile.best[str(id)] = 15
 	ui.profile.stages.assign([3,3,3,3,3,3])
 	match segment:
+		"N":
+			ui._play_from = "levels"
+			ui.menus.route = 6
+			ui._start(54)
+		"M":
+			ui.profile.unlocked = 118
+			ui.profile.completed.assign(range(1,118))
+			for id in range(109,118):
+				ui.profile.best[str(id)] = 15
+			ui._show("home")
 		"A": ui._show("home")
 		"B": ui._start(1)
 		"C", "D", "E":
@@ -208,7 +257,7 @@ func _setup() -> void:
 		"J":
 			loads = 0
 			ui._start(88)
-		"K": ui._show("settings") # hidden UI, marker only, same vsync path
+		"K", "Q": ui._show("settings") # before and after controls
 	ui.queue_redraw()
 
 

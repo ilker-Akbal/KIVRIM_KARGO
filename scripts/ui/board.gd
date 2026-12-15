@@ -342,7 +342,8 @@ func _parcel(p: Vector2, side: float, idx: int, active: bool, lift: float, angle
 		var lock := p + Vector2.DOWN * side * 0.054
 		i.icon("lock", lock, side * 0.467, Ink.WHITE)
 		i.disc(lock + Vector2.DOWN * side * 0.06, side * 0.05, edge)
-		i.c.draw_line(lock + Vector2.DOWN * side * 0.06, lock + Vector2.DOWN * side * 0.153, edge, side * 0.049)
+		var bar := Rect2(lock + Vector2(-0.0245, 0.06) * side, Vector2(0.049, 0.093) * side)
+		i.c.draw_texture_rect_region(Ink.MASK, bar, Ink.SOLID, edge)
 	elif idx == _level.start.size() - 1 and _level.socket != Rules.NO_SOCKET:
 		i.star(p + Vector2.DOWN * side * 0.071, side * 0.243, Ink.WHITE)
 	else:
@@ -449,7 +450,9 @@ func _preview(result: Dictionary, joint: int, dir: int, failed: bool) -> void:
 			if kind == "overlap":
 				# Reserve the top right for the destination and the diagonal
 				# for turn arrows. Keep the lock and parcel label readable.
-				_conflict(p + Vector2(-0.235, 0.235) * step, radius * 0.78)
+				_conflict(p + Vector2(-0.295, 0.205) * step, radius * 0.74)
+				if dir > 0:
+					mark = p + Vector2(0.295, 0.205) * step
 			elif kind == "blocked":
 				# Retain the tile's bolted corners and cross.
 				i.icon("blocked", p, radius * 2.27, Ink.DANGER)

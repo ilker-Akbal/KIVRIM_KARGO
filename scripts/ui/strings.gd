@@ -1,6 +1,11 @@
 extends RefCounted
 
 const COPY := {
+	"privacy": ["Gizlilik", "Privacy"],
+	"privacy_title": ["Gizlilik politikası", "Privacy policy"],
+	"privacy_local": ["Oyun çevrim dışı çalışır. Hesap, reklam ve ödeme yoktur. İlerlemen, rekorların ve ayarların bu cihazda saklanır.", "You can play offline without an account, ads or payments. Your progress, best scores and settings stay on this device."],
+	"privacy_data": ["Oyun bu bilgileri bize veya başkalarına göndermez. Android'de Godot, Android kimliğini cihazda okur. Oyun bu kimliği kaydetmez veya paylaşmaz.", "The game sends none of this data to us or anyone else. On Android, Godot reads the Android ID locally. The game does not save or share this ID."],
+	"privacy_erase": ["Uygulamanın yerel verilerini silersen kaydın ve yedeği de silinir.", "Clearing the app’s local data also removes your saved game and its backup."],
 	"play": ["Devam Et", "Continue"],
 	"routes": ["Posta Rotaları", "Mail Routes"],
 	"stations": ["İstasyonlar", "Stations"],

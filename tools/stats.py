@@ -45,12 +45,17 @@ def report(path, table=False):
         print(HEADER)
     scenarios = data["scenarios"]
     if set("BCDE").issubset(scenarios):
-        frames = [t for key in "BCDE" for t in scenarios[key]["frame_us"]]
-        scenarios["B–E"] = {"frame_us": frames}
+        # Only concatenate samples from the same pass, excluding setup gaps.
+        for name, cases in (("B–E", "BCDE"), ("stress", "BCDEFGJ")):
+            if not set(cases).issubset(scenarios):
+                continue
+            scenarios[name] = {key: [t for code in cases for t in scenarios[code].get(key, [])]
+                               for key in ("frame_us", "process_us", "draw_calls", "event_us")}
     for case, sample in scenarios.items():
         row = [case] + summary(sample)
         if table:
-            print(*prefix, *row, sep="\t")
+            print(*prefix, *row, data.get("pair_end_pss_kib", "-"),
+                  data["renderer"], data["api"], data["gpu"], sep="\t")
         else:
             print(*row)
 
@@ -60,6 +65,7 @@ if __name__ == "__main__":
     tsv = "--tsv" in arguments
     if tsv:
         arguments.remove("--tsv")
-        print("run", "version", "pass", "resolution", "startup_ms", *HEADER.split(), sep="\t")
+        print("run", "version", "pass", "resolution", "startup_ms", *HEADER.split(),
+              "pair_end_pss_KiB", "renderer", "api", "gpu", sep="\t")
     for name in arguments:
         report(Path(name), tsv)

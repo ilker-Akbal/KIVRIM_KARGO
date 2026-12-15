@@ -85,6 +85,7 @@ func routes() -> void:
 	var first := (sheet - 1) * ROUTES_PER_SHEET + 1
 	_arrows("routes", 224, sheet, SHEETS)
 	i.label(words.t("route_span") % [first, first + ROUTES_PER_SHEET - 1], Vector2(360, 268), 33, Ink.NAVY, 1000, 385)
+	i.begin_labels()
 	for j in ROUTES_PER_SHEET:
 		var rect := Rect2(36 + (j%2)*332, 348 + floorf(j/2.0)*stride, 316, stride - 18)
 		_route_tile(first+j, rect)
@@ -97,6 +98,7 @@ func routes() -> void:
 	var title := words.t("replay" if done else ("next_short" if recent else "next_stop")) + "  ·  %03d" % profile.unlocked
 	var button := Rect2(345, h-138, 337, 96) if recent else Rect2(46, h-138, 628, 96)
 	i.button("play", button, title, "play", Ink.CORAL, Ink.WHITE, 32)
+	i.end_labels()
 
 
 func _route_tile(id: int, r: Rect2) -> void:
@@ -139,11 +141,13 @@ func levels() -> void:
 	prints.draw(route, Vector2(62, center - 60), 0.5, not profile.route_unlocked(route))
 	i.label(words.t("route_%d" % route), Vector2(485, center - 29), 39, Ink.NAVY, 1000, 340)
 	i.label(words.t("progress") % [profile.route_progress(route), PAGE_SIZE], Vector2(485, center+31), 28, Ink.TEAL, 850, 340)
+	i.begin_labels()
 	for id in range(first, last + 1):
 		var idx := id - first
 		var x := 41 + idx % COLUMNS * 218
 		var y := top + floorf(float(idx) / COLUMNS) * (height + 20)
 		_level_tile(id, Rect2(x, y, 202, height))
+	i.end_labels()
 	var hint := "locked" if profile.earned < first else "record"
 	var nav := h - 143 - 0.055 * d
 	i.paragraph(words.t(hint), Rect2(46, bottom+14, 628, nav-bottom-24), 27, Ink.MUTED, 0)
@@ -207,8 +211,9 @@ func settings() -> void:
 		var width: int = [183, 169, 248][j]
 		_choice(key, Rect2(x, top+step*6+61, width, 88), words.t(key), profile.text_size==j)
 	var help_top := h-240-d*0.19
-	i.button("help", Rect2(47, help_top, 360, 94), words.t("help"), "help", Ink.NAVY, Ink.WHITE, 29)
-	i.button("licenses", Rect2(425, help_top, 248, 94), words.t("credits"), "", Ink.WHITE, Ink.NAVY, 28)
+	i.button("help", Rect2(47, help_top, 242, 94), words.t("help"), "", Ink.NAVY, Ink.WHITE, 28)
+	i.button("privacy", Rect2(303, help_top, 177, 94), words.t("privacy"), "", Ink.WHITE, Ink.NAVY, 28)
+	i.button("licenses", Rect2(494, help_top, 179, 94), words.t("credits"), "", Ink.WHITE, Ink.NAVY, 28)
 	var version := str(ProjectSettings.get_setting("application/config/version"))
 	i.label("KIVRIM KARGO   /   " + version, Vector2(360, h-72-d*0.07), 23, Ink.MUTED, 850)
 
@@ -256,6 +261,18 @@ func help() -> void:
 		i.icon(icons[j], Vector2(80, y), 46, colors[j])
 		i.paragraph(words.t(keys[j]), Rect2(145, y - dy * 0.465, 535, dy * 0.93), 27, Ink.NAVY)
 	i.button("back_ok", Rect2(68, h - 143, 584, 98), words.t("ok"), "check", Ink.TEAL, Ink.WHITE)
+
+
+func privacy() -> void:
+	header(words.t("privacy_title"))
+	var span := (h - 334) / 3.0
+	for n in 3:
+		var y := 154 + n * span
+		var key: String = ["privacy_local", "privacy_data", "privacy_erase"][n]
+		i.panel(Rect2(40, y, 640, span - 19))
+		i.paragraph(words.t(key), Rect2(68, y + 14, 584, span - 47), 31)
+	i.label("KIVRIM KARGO   /   " + str(ProjectSettings.get_setting("application/config/version")), Vector2(360, h - 127), 26, Ink.TEAL, 1000)
+	i.label("15.12.2026", Vector2(360, h - 72), 24, Ink.MUTED, 850)
 
 
 func licenses() -> void:

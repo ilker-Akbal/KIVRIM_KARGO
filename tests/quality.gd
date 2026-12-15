@@ -622,7 +622,7 @@ func _risk(level: Dictionary, result: Dictionary, initial: String, d: Dictionary
 
 
 func summary() -> String:
-	return """## 109–162 · Yeni altı rota
+	return """## 109–162 · Son altı rotanın v0.5.0 ile karşılaştırması
 
 Bu bölümlerde %d ayrı duruma erişildi. Birer en kısa çözümün toplam %d hamlesi
 oyun kodunda yeniden oynandı. İnsan oyuncu testi **NOT TESTED**.
@@ -646,7 +646,7 @@ kümesini doldurarak kazanabiliyor. Her farklı son şekle giden bir yol
 oyun koduyla doğrulandı.
 
 **Çerçeve.** 055–108'in tamamında içerideki paket sayısı bir noktada
-azalmak zorundaydı. Yeni rotalarda bu durum %d bölümde sürüyor (%s).
+azalmak zorundaydı. Son altı rotada bu durum %d bölümde sürüyor (%s).
 Kalan %d bölümde sayı hiç azalmadan kazanılabiliyor (%s).
 %d bölümde (%s) içeri giren hiçbir paketi dışarı çıkarmadan kazanmak da mümkün.
 %s
