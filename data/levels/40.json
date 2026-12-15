@@ -1,0 +1,14 @@
+{
+  "id": 40,
+  "size": [5, 6],
+  "start": [[3, 4], [3, 3], [2, 3], [2, 2], [2, 1], [3, 1], [4, 1]],
+  "target": [[2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [2, 4], [3, 4], [4, 4]],
+  "blocked": [],
+  "socket": [3, 2],
+  "limits": {},
+  "entry": [1, 0],
+  "title_tr": "Ters bağlantı",
+  "title_en": "A different angle",
+  "tip_tr": "Yedi paket de içeride. Son ikisini sağdan bağlamak için çerçeveden çıkmayı dene.",
+  "tip_en": "All seven are inside. Try stepping outside the frame to link the tip from the right."
+}

@@ -1,0 +1,13 @@
+{
+  "id": 32,
+  "size": [6, 5],
+  "start": [[1, 2], [1, 1], [2, 1], [2, 2], [3, 2], [4, 2], [4, 3], [4, 4]],
+  "target": [[0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2]],
+  "blocked": [[3, 3]],
+  "socket": [3, 1],
+  "limits": {},
+  "title_tr": "Tam kapasite",
+  "title_en": "Full capacity",
+  "tip_tr": "Her hücre dolmalı. Yıldızın hangi yanında son bağlantıya yer kalacağını düşün.",
+  "tip_en": "Fill every cell. Which side of the star will have room for the last link?"
+}

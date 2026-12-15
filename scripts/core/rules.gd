@@ -5,10 +5,17 @@ const Geometry = preload("res://scripts/core/geometry.gd")
 const NO_SOCKET := Vector2i(-1, -1)
 
 
-static func won(level: Dictionary, cells: Array) -> bool:
-	if cells.is_empty() or cells.size() != level.start.size():
+static func delivery_ok(level: Dictionary, cells: Array) -> bool:
+	if level.socket == NO_SOCKET:
+		return true
+	if cells.size() < 2 or cells.back() != level.socket:
 		return false
-	if level.socket != NO_SOCKET and cells.back() != level.socket:
+	var entry: Vector2i = level.get("entry", Vector2i.ZERO)
+	return entry == Vector2i.ZERO or cells[-2] == level.socket + entry
+
+
+static func won(level: Dictionary, cells: Array) -> bool:
+	if cells.is_empty() or cells.size() != level.start.size() or not delivery_ok(level, cells):
 		return false
 	for cell in cells:
 		if cell not in level.target:

@@ -3,7 +3,7 @@ extends RefCounted
 
 const Geometry = preload("res://scripts/core/geometry.gd")
 const Rules = preload("res://scripts/core/rules.gd")
-const COUNT := 16
+const COUNT := 54
 
 
 static func load_level(id: int) -> Dictionary:
@@ -47,7 +47,7 @@ static func decode(data: Variant, expected_id: int) -> Dictionary:
 		level[key] = cells
 
 	var count: int = level.start.size()
-	if count < 3 or count > 6 or not Geometry.connected(level.start):
+	if count < 3 or count > 8 or not Geometry.connected(level.start):
 		return {}
 	if level.target.size() < count or level.start[0] not in level.target:
 		return {}
@@ -62,6 +62,14 @@ static func decode(data: Variant, expected_id: int) -> Dictionary:
 		level.socket = _vector(data.socket)
 		if level.socket not in level.target:
 			return {}
+	# entry points from the socket to the required penultimate parcel.
+	level.entry = Vector2i.ZERO
+	if data.get("entry") != null:
+		if level.socket == Rules.NO_SOCKET or not _pair(data.entry, -1, 1):
+			return {}
+		level.entry = _vector(data.entry)
+		if level.entry.length_squared() != 1 or level.socket + level.entry not in level.target:
+			return {}
 	level.limits = {}
 	if not data.get("limits") is Dictionary:
 		return {}
@@ -75,13 +83,13 @@ static func decode(data: Variant, expected_id: int) -> Dictionary:
 	return level
 
 
-static func _pair(value: Variant) -> bool:
+static func _pair(value: Variant, minimum := 0, maximum := 2147483647) -> bool:
 	if not value is Array or value.size() != 2:
 		return false
 	for coordinate in value:
 		if typeof(coordinate) not in [TYPE_INT, TYPE_FLOAT] or int(coordinate) != coordinate:
 			return false
-		if coordinate < 0 or coordinate > 2147483647:
+		if coordinate < minimum or coordinate > maximum:
 			return false
 	return true
 

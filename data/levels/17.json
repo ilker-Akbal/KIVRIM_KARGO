@@ -1,0 +1,13 @@
+{
+  "id": 17,
+  "size": [5, 5],
+  "start": [[1, 3], [2, 3], [2, 2], [1, 2], [1, 1], [1, 0]],
+  "target": [[2, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
+  "blocked": [[3, 1]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Çatı katı",
+  "title_en": "The attic",
+  "tip_tr": "Ucu çatıdaki boşluğa kıvır. Hangi eklemlere yer açıldığını kontrol et.",
+  "tip_en": "Fold the tip into the space at the top. Which joints have room to turn now?"
+}

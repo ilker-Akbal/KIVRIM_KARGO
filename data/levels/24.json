@@ -1,0 +1,13 @@
+{
+  "id": 24,
+  "size": [5, 5],
+  "start": [[2, 1], [3, 1], [3, 2], [2, 2], [1, 2], [1, 3], [2, 3]],
+  "target": [[2, 0], [3, 0], [4, 0], [2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2]],
+  "blocked": [],
+  "socket": [3, 0],
+  "limits": {},
+  "title_tr": "Kuzey kapısı",
+  "title_en": "North gate",
+  "tip_tr": "Tek hamlede hepsi sığabilir. Yıldızı da tutturmak için önce ucu kıvırmayı dene.",
+  "tip_en": "All seven can fit in one turn. To reach the star too, try bending the tip first."
+}

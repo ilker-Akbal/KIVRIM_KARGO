@@ -6,7 +6,14 @@ const Geometry = preload("res://scripts/core/geometry.gd")
 const Rules = preload("res://scripts/core/rules.gd")
 const Levels = preload("res://scripts/core/levels.gd")
 const Solver = preload("res://scripts/core/solver.gd")
+const Quality = preload("res://tests/quality.gd")
 const REPORT := "res://docs/COZUM_RAPORU.md"
+# v0.1.0 reference values for minimum moves, visited states, shortest paths and finals.
+const LEGACY := [
+	[1,10,1,2], [2,10,2,1], [2,27,2,4], [3,33,4,1], [3,51,2,4], [3,47,1,4],
+	[4,47,2,4], [3,30,4,2], [4,34,1,2], [5,13,2,1], [4,106,5,2], [5,62,2,3],
+	[6,23,1,4], [7,49,1,1], [7,50,6,3], [8,38,3,1]
+]
 
 var _checks := 0
 var _failures := 0
@@ -14,18 +21,25 @@ var _verified := 0
 var _states := 0
 var _turns := 0
 var _previews := 0
+var _hints := 0
+var _quality := Quality.new()
 
 
 func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	var expected := LEGACY.size() if "--legacy" in args else Levels.COUNT
 	_test_geometry()
 	_test_game()
 	_test_data()
 	_test_search()
-	if "--unit" not in OS.get_cmdline_user_args():
+	_test_delivery()
+	if "--unit" not in args:
 		_test_campaign()
+		_check(_verified == expected, "all expected levels completed")
 	print("Core: %d checks, %d failures. Replays: %d/%d, %d moves, %d states, %d previews." % [
-		_checks, _failures, _verified, Levels.COUNT, _turns, _states, _previews
+		_checks, _failures, _verified, expected, _turns, _states, _previews
 	])
+	print("Validated hints in campaign: ", _hints)
 	quit(0 if _failures == 0 else 1)
 
 
@@ -144,6 +158,7 @@ func _test_search() -> void:
 		return
 	var limit := Solver.solve(level, 1)
 	_check(limit.status == "limit" and not limit.complete, "budget is inconclusive")
+	_check(Solver.hint(level, level.start, 1) == {"status": "limit"}, "no unproven hint")
 	var found := Solver.solve(level)
 	_check(found.status == "solved" and found.complete and found.verified and found.path.size() == 1, "BFS")
 	_check(not Solver.replay(level, [Vector2i(0, -1)]), "reject invalid route")
@@ -154,6 +169,7 @@ func _test_search() -> void:
 	var impossible := Solver.solve(level)
 	_check(impossible.status == "unsolvable" and impossible.complete, "exhaustion")
 	_check(impossible.explored == 1 and impossible.dead_ends == 1, "blocked start")
+	_check(Solver.hint(level, level.start) == {"status": "unsolvable"}, "no impossible hint")
 
 	# A free two-link chain has 4 first directions and 3 second directions.
 	# Turning it back on itself takes two quarter-turns either way.
@@ -164,12 +180,42 @@ func _test_search() -> void:
 	_check(reversal.explored == 12 and reversal.dead_ends == 0, "all 4 × 3 states")
 	_check(reversal.path.size() == 2 and reversal.shortest_paths == 2, "two optimal paths")
 	_check(reversal.shortest_finals == 1 and reversal.finals == 1, "one final placement")
+	var simple := Solver.solve(Levels.load_level(2), 10000, true)
+	var longer := Solver.solve(Levels.load_level(3), 10000, true)
+	_check(Quality._paths_key(simple.graph, 1) == Quality._paths_key(longer.graph, -1),
+		"mirrored optimal sequences in 02 and 03")
+	_check(Quality._graph_key(simple.graph, 1) != Quality._graph_key(longer.graph, -1),
+		"distinguish other legal choices")
+
+
+func _test_delivery() -> void:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/levels/01.json"))
+	raw.entry = [0, -1]
+	_check(Levels.decode(raw, 1).is_empty(), "entry requires socket")
+	raw.socket = [2, 2]
+	var level := Levels.decode(raw, 1)
+	_check(level.entry == Vector2i.UP, "north entry")
+	var north := [Vector2i(1, 1), Vector2i(2, 1), Vector2i(2, 2)]
+	var west := [Vector2i(1, 1), Vector2i(1, 2), Vector2i(2, 2)]
+	_check(Rules.delivery_ok(level, north) and Rules.won(level, north), "correct incoming link")
+	_check(not Rules.delivery_ok(level, west) and not Rules.won(level, west), "wrong incoming link")
+	_check(Solver.hint(level, north) == {"status": "won"}, "no hint after delivery")
+	_check(Solver.hint(level, west).status == "solved", "wrong incoming link can be corrected")
+	for entry in [[0, 0], [-1, -1], [0.5, 0], [0, 1], [0, -2]]:
+		raw.entry = entry
+		_check(Levels.decode(raw, 1).is_empty(), "entry must identify adjacent goal cell")
+	for direction in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+		level.entry = direction
+		_check(Rules.delivery_ok(level, [level.socket + direction, level.socket]), "cardinal entry")
+		_check(not Rules.delivery_ok(level, [level.socket - direction, level.socket]), "reverse link")
 
 
 func _test_campaign() -> void:
 	var rows := PackedStringArray()
 	var layouts := {}
 	for id in range(1, Levels.COUNT + 1):
+		if "--legacy" in OS.get_cmdline_user_args() and id > LEGACY.size():
+			break
 		var before := _failures
 		var level := Levels.load_level(id)
 		var name := "%02d" % id
@@ -181,10 +227,16 @@ func _test_campaign() -> void:
 		layouts[signature] = true
 		var game := Game.new(level)
 		_check(not game.won, name + " starts unsolved")
-		var result := Solver.solve(level)
+		var result := Solver.solve(level, 10000, true)
 		_check(result.status == "solved" and result.complete and result.verified, name + " complete BFS")
-		if result.status != "solved":
+		if result.status != "solved" or not result.complete:
 			continue
+		if id <= LEGACY.size():
+			var metrics := [result.path.size(), result.explored, result.shortest_paths, result.finals]
+			_check(level.entry == Vector2i.ZERO and metrics == LEGACY[id - 1], name + " v0.1.0 regression")
+		_check(result.graph[0].distance == result.path.size(), name + " exact reverse distance")
+		_check(_exact_costs(level, result.graph), name + " costs at every reachable state")
+		_test_hints(level, result)
 		var seen := {}
 		_walk(game, seen)
 		_check(result.explored == seen.size(), name + " DFS/BFS state count")
@@ -193,6 +245,13 @@ func _test_campaign() -> void:
 		_replay(game, result.path)
 		if before != _failures:
 			continue
+		var geometry := level.duplicate()
+		geometry.socket = Rules.NO_SOCKET
+		geometry.entry = Vector2i.ZERO
+		geometry.limits = {}
+		var pure := _layout_key(geometry)
+		geometry.blocked = []
+		_quality.record(level, result, pure, _layout_key(geometry))
 		_verified += 1
 		_turns += result.path.size()
 		_states += result.explored
@@ -203,8 +262,34 @@ func _test_campaign() -> void:
 		]
 		print(row)
 		rows.append(row)
+	print("Distinct graphs: %d, optimal sets: %d. New choices: %d, independent: %d, first: %d, dependencies: %d." % [
+		_quality.graphs.size(), _quality.optimal.size(), _quality.choice_count,
+		_quality.independent_count, _quality.first_count, _quality.order_count])
+	if _verified == Levels.COUNT and _failures == 0:
+		_check(_quality.graphs.size() == Levels.COUNT, "distinct labelled action graphs")
+		_check(_quality.unique_new_chains(), "distinct new bend patterns under rotation and reflection")
+		_check(_quality.first_count == 38 and _quality.order_count == 38, "opening and order decisions")
+		_check(_quality.directed_shorter == _quality.directed and _quality.directed > 0, "entry changes the optimum")
+		_check(_quality.choice_count >= 15, "different-joint counterfactuals")
+		_check(_quality.risk_ok and _quality.risks.size() == 3, "risk measurements")
 	if _verified == Levels.COUNT and _failures == 0:
 		_write_report(rows)
+
+
+## The minimum over successor costs is exactly one less than the current
+## cost. Test this for the entire graph, with only true goals at zero.
+func _exact_costs(level: Dictionary, graph: Array) -> bool:
+	for state in graph:
+		if Rules.won(level, state.cells):
+			if state.distance != 0 or not state.next.is_empty():
+				return false
+			continue
+		var best := graph.size()
+		for id in state.next.values():
+			best = mini(best, graph[id].distance)
+		if best < 0 or best + 1 != state.distance:
+			return false
+	return true
 
 
 ## Canonical board under the eight axis-aligned rotations and reflections.
@@ -226,11 +311,39 @@ func _layout_key(level: Dictionary) -> String:
 				image.append(transformed)
 			var socket: Vector2i = level.socket
 			image.append(null if socket == Rules.NO_SOCKET else origin + x * socket.x + y * socket.y)
+			var entry: Vector2i = level.get("entry", Vector2i.ZERO)
+			image.append(x * entry.x + y * entry.y)
 			for joint in range(level.start.size() - 1):
 				image.append(sign * level.limits.get(str(joint), 0))
 			images.append(str(image))
 	images.sort()
 	return images[0]
+
+
+## Sample every first choice, including detours, plus every step of the replay.
+## Compare each forward hint to an independent reverse distance from all goals.
+func _test_hints(level: Dictionary, result: Dictionary) -> void:
+	var graph: Array = result.graph
+	var index := 0
+	var sample: Array = graph[0].next.values()
+	sample.append(index)
+	for step in result.path:
+		index = graph[index].next[step]
+		if index not in sample:
+			sample.append(index)
+	for id in sample:
+		var state: Dictionary = graph[id]
+		var original: Array = state.cells.duplicate()
+		var hint := Solver.hint(level, state.cells)
+		_check(state.cells == original, "hint never moves parcels")
+		if state.distance == 0:
+			_check(hint == {"status": "won"}, "no automatic win move")
+			continue
+		_check(hint.status == "solved" and state.next.has(hint.get("move")), "valid live hint")
+		if hint.status == "solved" and state.next.has(hint.move):
+			var next: int = state.next[hint.move]
+			_check(graph[next].distance == state.distance - 1, "hint reduces exact distance")
+			_hints += 1
 
 
 ## Enumerate independently through Game, including invalid requests and undo.
@@ -288,13 +401,17 @@ func _write_report(rows: PackedStringArray) -> void:
 	_check(file != null, "open report")
 	if file == null:
 		return
-	file.store_string("""# KIVRIM KARGO · v0.1.0 · Çözüm doğrulaması
+	file.store_string("""# KIVRIM KARGO · v0.2.0 · Çözüm ve karar analizi
 
 Godot %s ile %d/%d bölüm doğrulandı. BFS toplam %d ayrı durum inceledi.
 En kısa yollar gerçek oyun kodunda %d hamlede yeniden oynandı. Başlangıçtan
 erişilen tüm durumlarda %d yön ve eklem seçiminin önizlemesi, hamle sonucu
 ve geri alma davranışı denetlendi. Dönüş ve yansımalar hesaba katıldığında
-aynı düzeni tekrarlayan bölüm bulunmadı.
+aynı düzeni tekrarlayan bölüm bulunmadı. İlk 16 bölümün en kısa yol uzunluğu,
+durum sayısı, en kısa yol sayısı ve son düzen sayısı v0.1.0 değerleriyle aynı.
+İpuçları başlangıçta, her geçerli ilk hamleden sonra ve örnek yolların
+devamında sınandı. Önerilen %d hamlenin her biri kalan en az hamle sayısını
+bir azalttı.
 
 | Bölüm | En az hamle | Durum | En kısa yol sayısı | En az hamlede son düzen | Tüm son düzenler | Şekil | Örnek çözüm |
 |---|---:|---:|---:|---:|---:|---:|---|
@@ -309,6 +426,8 @@ düzen sayısı ile hamle sınırı olmadan ulaşılan toplam düzen sayısı ay
 Çözücü hedefe ulaştığı dalda yeni hamle aramaz. Kazanılan durumlardan geriye doğru
 yapılan taramada geri alma ya da yeniden başlatma gerektiren çıkmaz bulunmadı.
 
+%s
+
 Otomatik doğrulama çözülebilirliği gösterir. İnsanlar için zorluk dengesi,
 ipuçları ve dokunmatik kullanım ayrıca oyun testinde değerlendirilmelidir.
 
@@ -318,5 +437,5 @@ Raporu yeniden üretmek için proje kökünde şu komutu çalıştırın.
 Godot_v4.7.2-stable_win64_console.exe --headless --path . -s res://tests/core_tests.gd
 ```
 """ % [Engine.get_version_info().string, _verified, Levels.COUNT, _states, _turns,
-		_previews, "\n".join(rows)])
+		_previews, _hints, "\n".join(rows), _quality.report()])
 	file.close()

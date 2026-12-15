@@ -1,0 +1,13 @@
+{
+  "id": 23,
+  "size": [5, 5],
+  "start": [[2, 1], [3, 1], [3, 2], [2, 2], [1, 2], [0, 2], [0, 1]],
+  "target": [[2, 1], [3, 1], [2, 2], [3, 2], [2, 3], [3, 3], [2, 4], [3, 4]],
+  "blocked": [[4, 3]],
+  "socket": [2, 3],
+  "limits": {},
+  "title_tr": "Çift rota",
+  "title_en": "Two routes",
+  "tip_tr": "Dar çerçeveye girmenin iki yolu var. İlk eklemle uca yakın bir eklemi karşılaştır.",
+  "tip_en": "There are two ways to fit. Compare the first joint with one near the tip."
+}

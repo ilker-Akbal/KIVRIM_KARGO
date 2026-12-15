@@ -158,10 +158,20 @@ func star(p: Vector2, r: float, col: Color, n := 5, inner := 0.55) -> void:
 	poly(pts, col)
 
 
+func arrow(p: Vector2, direction: Vector2, length: float, color: Color, width: float) -> void:
+	var head := p + direction * length * 0.5
+	var corner := head - direction * length * 0.41
+	var wing := direction.orthogonal() * length * 0.38
+	line(head - direction * length, head, color, width)
+	path([corner + wing, head, corner - wing], color, width)
+
+
 func icon(name: String, p: Vector2, s: float, col: Color) -> void:
 	var w := s * 0.112
 	var r := s * 0.39
 	match name:
+		"entry":
+			arrow(p, Vector2.DOWN, s * 0.77, col, s * 0.164)
 		"play":
 			var pts := [p + Vector2(-0.24, -0.36) * s, p + Vector2(0.35, 0) * s, p + Vector2(-0.24, 0.36) * s]
 			poly(pts, col)

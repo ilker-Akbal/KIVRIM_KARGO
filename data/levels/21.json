@@ -1,0 +1,13 @@
+{
+  "id": 21,
+  "size": [5, 5],
+  "start": [[1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [2, 2]],
+  "target": [[2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
+  "blocked": [[4, 3]],
+  "socket": [1, 3],
+  "limits": {},
+  "title_tr": "Köşe dönüşü",
+  "title_en": "Round the corner",
+  "tip_tr": "Beş paket içeride. Yıldıza yer açmak için birkaçını dışarı almayı dene.",
+  "tip_en": "Five parcels are inside. Try moving some out to make room for the star."
+}

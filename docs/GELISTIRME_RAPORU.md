@@ -1,35 +1,33 @@
-# KIVRIM KARGO · Faz 1 · v0.1.0
+# KIVRIM KARGO · Faz 2 · v0.2.0
 
-**15 Aralık 2026** · Godot 4.7.2 Stable · GDScript · Compatibility · Dikey 2D
+**15 Aralık 2026** · Godot 4.7.2 · GDScript · Compatibility · Windows x64 ve Android debug
 
-## Teslim edilen oyun
+## Oyun ve kararlar
 
-Oyuncu sarı eklemlerden birini seçip zincirin devamını sola veya sağa 90° döndürüyor. Sabit paket, iki yönün önizlemesi, geçersiz iniş uyarısı, engeller, tek yönlü eklemler ve yıldızlı son yuva oyunda yer alıyor. Dönüşte grup yükseliyor, yalnızca iniş hücreleri sınanıyor. Hedef dolunca kapaklar kapanıyor ve teslimat damgası beliriyor. Süre ve hamle sınırı yok. Geri alma ve yeniden başlatma ücretsiz.
+54 bölüm üç sayfada sunuluyor. İlk 16 JSON dosyası değişmedi. 38 yeni bulmacada zincir sekiz pakete kadar uzuyor. Oyuncu tahtaya veya eklem numarasına dokunabiliyor. Ücretsiz ipucu, mevcut konumdan kazanmaya kadar doğrulanmış bir yolun ilk hamlesini işaretliyor. Dönüşü oyuncu yapıyor.
 
-Ana menü, 16 bölümlük seçim ekranı, oyun, sonuç paneli, yardım ve ayarlar Türkçe ve İngilizce çalışıyor. Yerel sürümlü kayıt ilerlemeyi, en iyi hamleleri, dili, ses ve animasyon tercihlerini saklıyor. Oyun bozuk kayıtta yedeği, o da geçersizse varsayılanları kullanıyor. İnternet gerekmiyor.
+Tek yeni kural **yönlü teslimat**. 37. bölümden itibaren 10 bulmacada son paket yıldızda, bir önceki paket düz okun bulunduğu hücrede olmalı. Bu şart kaldırıldığında 10 bulmacanın da en kısa çözümü kısalıyor. Diğer yeni bölümlerin 19'unda birden çok son şekil mümkün.
 
-## Kontrol sonuçları
+38 yeni bölümün tamamında ilk eklem seçimi toplam hamle sayısını değiştiriyor ve bir dönüş sonraki bir hamleye alan açıyor. 23'ünde ilk anda daha fazla paketi içeri almak çözümü uzatabiliyor. Örneğin 35'te yedi paketi içeri alan açılış 11, beşini içeri alan açılış 9 hamle gerektiriyor. Yeni zincirlerde döndürülmüş veya aynalanmış kopya yok. 54 bölümdeki hamle grafı karşılaştırmasında eşleşme çıkmadı. [Bölüm bazında çözüm ve karar analizi](COZUM_RAPORU.md)
+
+## Doğrulama
+
+`de6cc53` üzerinde **25.183** eski kontrol yeniden geçti. v0.2.0 kaynak testlerinde **433.973 kontrol, 0 hata**. Tekrar çalıştırmalar toplama dahil edilmedi.
 
 | Kontrol | Sonuç |
 |---|---|
-| Kurallar ve BFS | 24.828 kontrol geçti. 16/16 bölüm, 630 durum, 5.242 önizleme ve toplam 67 çözüm hamlesi doğrulandı. |
-| Kayıt ve ses | 65 kontrol geçti. Yedekten kurtarma, bozuk veri, ilerleme, tercihler ve üretilen sesler sınandı. |
-| Arayüz | 290 kontrol geçti. Gerçek sahnede dokunma ve fare olaylarıyla 16 bölüm oynandı. Çift dokunma, eşzamanlı giriş, animasyon sırasında geri alma ve yeniden başlatma denendi. |
-| Windows x64 | ZIP açıldı. EXE, PCK ve iki lisans dosyasının özetleri asıllarıyla eşleşti. EXE headless açıldı. PCK üzerinde de 290 arayüz kontrolü geçti. |
-| Android debug | APK'nın v2 ve v3 imzaları doğrulandı. GPU hızlandırmalı Pixel 8 emülatöründe ADB ile 1080×2400 ve 720×1280 düzenleri, ilk üç teslimat, yanlış hamle uyarısı, kayıt ve dördüncü bölümün açılması kontrol edildi. |
+| Kurallar ve BFS · 414.992 | 54/54 çözüm, 7.302 durum, 91.820 önizleme ve 357 çözüm hamlesi. 488 ipucunun her biri kalan en kısa yolu bir adım azalttı. 16/16 eski bölümün ölçümleri korundu. |
+| Kayıt ve ses · 193 | Temiz profil, v1'den v2'ye geçiş, kilitler, rekorlar, yedek ve sesler geçti. 16. bölümü tamamlayanlar 17'ye geçiyor. |
+| Arayüz · 18.788 | TR/EN, ipucu, geri alma, yeniden başlatma, hızlı ve eşzamanlı girişler, 54 bölümün fare ve dokunmayla tekrarı. 360×640, 720×1280, 1080×1920 ve 1080×2400 boyutlarında 216 yerleşim kontrol edildi. |
+| Windows | ZIP'teki dört dosyanın özetleri asıllarıyla eşleşti. EXE headless modda iki sahneyi de yükledi. Çıkarılan PCK üzerinde arayüz testleri yeniden geçti. |
+| Android | v2/v3 imza doğrulaması geçti. Pixel 8 emülatöründe temiz kurulumda yalnız 01 açıktı. Ayrı emülatörde tamamlanmış v1 test kaydıyla eski APK güncellendi. 17 oynandı, 18 açıldı. Eski 16 rekor ve tercihler korundu. |
 
-En kısa çözümler 1–8 hamle. Bölüm 11 iki farklı en kısa son düzene izin veriyor. [Çözüm raporunda](COZUM_RAPORU.md) yollar ve alternatifler bulunuyor.
+Android'de test profiliyle [37. bölümü](ekranlar/yonlu-37.png) açtım. [Yanlış bağlantı](ekranlar/yanlis-yon-37.png) kazanmadı. Doğru bağlantı dört hamlede 38'i açtı. Finalde [ilk ipucu](ekranlar/ipucu-54.png) 6. eklemi, [hamle sonrası ipucu](ekranlar/ipucu-54-devam.png) 7. eklemi sola çevirmeyi önerdi.
 
-Emülatör görüntüleri · [Ana menü](ekranlar/menu.png) · [Önizleme](ekranlar/onizleme.png) · [Teslimat](ekranlar/teslimat.png)
+## Paketler ve kalan riskler
 
-## Paketler
+[Windows ZIP](../build/KivrimKargo-Windows-x64-0.2.0.zip) · [EXE](../build/windows/KivrimKargo.exe) ve [PCK](../build/windows/KivrimKargo.pck) · [Android APK](../build/android/KivrimKargo-debug.apk)
 
-- [Windows ZIP](../build/KivrimKargo-Windows-x64-0.1.0.zip)
-- [Windows EXE](../build/windows/KivrimKargo.exe) ve [yanında bulunması gereken PCK](../build/windows/KivrimKargo.pck)
-- [Android debug APK](../build/android/KivrimKargo-debug.apk) · arm64-v8a, armeabi-v7a, x86_64
+Doğrudan SwiftShader GLES yolunda gölgelendirici sınırı hatası tekrarlandı. Geçici emülatörde [oyuna özel ANGLE seçimi](https://chromium.googlesource.com/angle/angle/+/HEAD/doc/DevSetupAndroid.md#angle-for-a-single-opengl-es-app) ile SwiftShader üzerinde görüntü ve dokunma çalıştı. Bazı emülatör dokunuşları gecikti veya tekrar gerektirdi. Donanım hızlandırmalı testte ek sürücü ayarı gerekmedi.
 
-## Bulgular ve Faz 2 öncesi kararlar
-
-İlk dışa aktarımda önbellekte kalan betiksiz sahne boş ekran üretti. Sahne bağlantısı yenilendi ve paketlemeye PCK testi eklendi. Son otomatik testlerde hata kalmadı. SwiftShader denemesinde gölgelendirici hataları görüldü. Android görsel testi donanım hızlandırmalı emülatörde yapıldı. Emülatörde gecikme yaşandığı için performans hakkında kesin sonuç çıkarılamıyor.
-
-Fiziksel telefonlarda tek parmakla eklem seçimi, iki önizlemenin ayrımı, yıldızlı yuva, ses ve akıcılık denenmeli. Windows'ta görsel kullanıcı testi ve iOS derleme testi yapılmadı. Otomatik çözüm insan zorluğunu ölçmüyor. Özellikle 6. bölümde havadan geçişin anlaşılırlığı, 14. bölümde hedeften geçici çıkış ve finaldeki zorluk artışı oyuncularla değerlendirilmeli.
+İnsan zorluğu ve fiziksel telefon performansı ölçülmedi. 06'da noktalı dönüş yayının engel üzerinden geçişi, 14'te en az iki paketi geçici olarak dışarı çıkarma gereği, 16'da yalnız bir açılışın sekiz hamlede kazandırması ve 37'de ok ile yıldızın ayrımı oyuncularla sınanmalı. Windows görsel kullanıcı testi ve iOS derlemesi yapılmadı.

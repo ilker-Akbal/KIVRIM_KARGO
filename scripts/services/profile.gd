@@ -1,8 +1,10 @@
 extends RefCounted
 ## Local settings and sequential campaign progress. No scene or autoload dependency.
 
-const VERSION := 1
-const LEVEL_COUNT := 16
+const Levels = preload("res://scripts/core/levels.gd")
+const VERSION := 2
+const LEGACY_LEVEL_COUNT := 16
+const LEVEL_COUNT := Levels.COUNT
 const MAX_BYTES := 16384
 
 var language := "tr"
@@ -89,6 +91,12 @@ static func _read(path: String) -> Dictionary:
 		return {}
 	if JSON.stringify(data).sha256_text() != parser.data.checksum:
 		return {}
+	# Verify the original v1 record before lifting the campaign cap. Both a
+	# pending and a completed level 16 had unlocked=16. Only the latter gets 17.
+	# Migrate in memory, leaving the file intact until the next explicit save.
+	if data.version == 1:
+		data.unlocked = mini(LEVEL_COUNT, data.completed.size() + 1)
+		data.version = VERSION
 	return data
 
 
@@ -98,7 +106,7 @@ static func _integer(value: Variant, low: int, high: int) -> bool:
 
 
 static func _normalize(raw: Variant) -> Dictionary:
-	if raw is not Dictionary or not _integer(raw.get("version"), VERSION, VERSION):
+	if raw is not Dictionary or not _integer(raw.get("version"), 1, VERSION):
 		return {}
 	if raw.get("language") is not String or raw.language not in ["tr", "en"]:
 		return {}
@@ -106,10 +114,12 @@ static func _normalize(raw: Variant) -> Dictionary:
 		return {}
 	if raw.get("completed") is not Array or raw.get("best") is not Dictionary:
 		return {}
+	var version := int(raw.version)
+	var cap := LEGACY_LEVEL_COUNT if version == 1 else LEVEL_COUNT
 	var count: int = raw.completed.size()
-	if count > LEVEL_COUNT or count != raw.best.size():
+	if count > cap or count != raw.best.size():
 		return {}
-	var next := mini(LEVEL_COUNT, count + 1)
+	var next := mini(cap, count + 1)
 	if not _integer(raw.get("unlocked"), next, next):
 		return {}
 	var wins: Array[int] = []
@@ -121,7 +131,7 @@ static func _normalize(raw: Variant) -> Dictionary:
 		wins.append(id)
 		scores[str(id)] = int(score)
 	return {
-		"version": VERSION, "language": raw.language, "sound": raw.sound,
+		"version": version, "language": raw.language, "sound": raw.sound,
 		"animations": raw.animations, "unlocked": next,
 		"completed": wins, "best": scores,
 	}

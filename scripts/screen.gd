@@ -2,6 +2,7 @@ extends Control
 
 const Levels = preload("res://scripts/core/levels.gd")
 const Game = preload("res://scripts/core/game.gd")
+const Solver = preload("res://scripts/core/solver.gd")
 const Profile = preload("res://scripts/services/profile.gd")
 const Sound = preload("res://scripts/services/sound.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
@@ -24,6 +25,7 @@ var page := "home"
 var _return_to := "home"
 var game: Game
 var selected := -1
+var suggestion := {}
 var _time := 0.0
 var _save_error := 0.0
 
@@ -72,7 +74,7 @@ func _draw() -> void:
 		"help": menus.help()
 		"licenses": menus.licenses()
 		"play", "win":
-			play_view.render(size.y, game, selected, motion, t)
+			play_view.render(size.y, game, selected, motion, t, suggestion)
 			if page == "win":
 				menus.win(game.level.id, game.moves, t)
 	if _save_error > 0:
@@ -132,7 +134,8 @@ func _key(key: Key) -> void:
 			KEY_RIGHT, KEY_D: _turn(1)
 			KEY_Z, KEY_BACKSPACE: _activate("undo")
 			KEY_R: _activate("restart")
-			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+			KEY_H: _hint()
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7:
 				if key - KEY_1 < game.cells.size() - 1 and not motion.busy():
 					_activate("joint_%d" % (key - KEY_1))
 	queue_redraw()
@@ -162,6 +165,7 @@ func _activate(action: String) -> void:
 	if action.begins_with("joint_") and page == "play":
 		if not motion.busy():
 			selected = int(action.trim_prefix("joint_"))
+			suggestion = {}
 			motion.clear_warning()
 			sound.play("select")
 		return
@@ -177,7 +181,14 @@ func _activate(action: String) -> void:
 	match action:
 		"back", "back_ok", "home": _back()
 		"play": _start(profile.unlocked)
-		"levels", "settings": _show(action)
+		"levels":
+			menus.level_page = floori((profile.unlocked - 1) / float(Menus.PAGE_SIZE))
+			_show("levels")
+		"prev_levels", "next_levels":
+			menus.level_page += 1 if action == "next_levels" else -1
+			_show("levels")
+		"settings": _show(action)
+		"hint": _hint()
 		"help":
 			_return_to = page
 			_show("help")
@@ -200,19 +211,16 @@ func _activate(action: String) -> void:
 				_save_error = 3.0
 		"blank":
 			selected = -1
+			suggestion = {}
 			motion.clear_warning()
 		"next": _start(game.level.id + 1)
 		"replay", "restart":
 			game.restart()
-			selected = -1
-			motion.clear()
-			_show("play")
+			_reset_view()
 		"undo":
 			if game.undo():
-				selected = -1
-				motion.clear()
 				sound.play("undo")
-				_show("play")
+				_reset_view()
 
 
 func _start(id: int) -> void:
@@ -222,15 +230,30 @@ func _start(id: int) -> void:
 	if level.is_empty():
 		return
 	game = Game.new(level)
+	_reset_view()
+
+
+func _reset_view() -> void:
 	selected = -1
+	suggestion = {}
 	motion.clear()
 	_show("play")
+
+
+func _hint(budget := 10000) -> void:
+	if page != "play" or motion.busy() or game.won:
+		return
+	motion.clear_warning()
+	suggestion = Solver.hint(game.level, game.cells, budget)
+	selected = suggestion.move.x if suggestion.has("move") else -1
+	queue_redraw()
 
 
 func _turn(dir: int) -> void:
 	if page != "play" or motion.busy() or selected < 0 or game.won:
 		return
 	var before := game.cells
+	suggestion = {}
 	if not game.turn(selected, dir):
 		motion.reject(game.preview(selected, dir), selected, dir)
 		sound.play("invalid")

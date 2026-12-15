@@ -1,0 +1,14 @@
+{
+  "id": 52,
+  "size": [5, 5],
+  "start": [[2, 3], [1, 3], [1, 2], [1, 1], [2, 1], [3, 1], [3, 2], [3, 3]],
+  "target": [[2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3], [2, 4], [3, 4], [4, 4]],
+  "blocked": [],
+  "socket": [4, 4],
+  "limits": {"4": 1},
+  "entry": [0, -1],
+  "title_tr": "Köşe cebi",
+  "title_en": "Corner pocket",
+  "tip_tr": "Son eklem iki yöne de kıvrılabilir. Köşedeki yıldızın üstünü son çift için ayır.",
+  "tip_en": "The last joint bends both ways. Save the space above the star for the last pair."
+}

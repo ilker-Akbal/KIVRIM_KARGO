@@ -1,0 +1,14 @@
+{
+  "id": 44,
+  "size": [6, 5],
+  "start": [[4, 2], [3, 2], [3, 1], [2, 1], [1, 1], [1, 2], [1, 3], [1, 4]],
+  "target": [[3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [5, 2], [2, 3], [3, 3], [4, 3], [5, 3], [3, 4], [4, 4]],
+  "blocked": [[4, 0], [5, 1]],
+  "socket": [3, 4],
+  "limits": {},
+  "entry": [0, -1],
+  "title_tr": "Pusula",
+  "title_en": "Compass",
+  "tip_tr": "İki engel üst tarafta. Ucu altta toplayıp yıldıza yukarıdan bağlan.",
+  "tip_en": "Both obstacles are at the top. Fold the tip down low and reach the star from above."
+}

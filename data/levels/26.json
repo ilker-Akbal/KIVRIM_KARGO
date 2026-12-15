@@ -1,0 +1,13 @@
+{
+  "id": 26,
+  "size": [6, 5],
+  "start": [[2, 2], [2, 1], [3, 1], [4, 1], [4, 2], [4, 3], [5, 3]],
+  "target": [[2, 0], [3, 0], [4, 0], [2, 1], [3, 1], [4, 1], [2, 2], [4, 2]],
+  "blocked": [],
+  "socket": null,
+  "limits": {"2": 1},
+  "title_tr": "Girinti",
+  "title_en": "The notch",
+  "tip_tr": "Çerçevenin altındaki girinti, uzun kolu geçici olarak açmak için iyi bir yer.",
+  "tip_en": "The notch under the frame gives the long arm room to unfold for a turn."
+}

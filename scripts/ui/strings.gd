@@ -4,7 +4,7 @@ const COPY := {
 	"play": ["Oyna", "Play"],
 	"levels": ["Bölüm seç", "Select level"],
 	"settings": ["Ayarlar", "Settings"],
-	"progress": ["%d / 16 teslimat", "%d / 16 delivered"],
+	"progress": ["%d / %d teslimat", "%d / %d delivered"],
 	"language": ["Dil", "Language"],
 	"sound": ["Ses efektleri", "Sound effects"],
 	"animations": ["Animasyonlar", "Animations"],
@@ -25,13 +25,31 @@ const COPY := {
 	"right": ["Sağa 90°", "Right 90°"],
 	"undo": ["Geri al", "Undo"],
 	"restart": ["Baştan", "Restart"],
+	"hint": ["İpucu", "Hint"],
+	"hint_left": ["%d. eklemi 90° sola döndür.", "Turn joint %d left by 90°."],
+	"hint_right": ["%d. eklemi 90° sağa döndür.", "Turn joint %d right by 90°."],
+	"no_hint": ["Bu konum için ipucu bulunamadı. Bir hamleyi geri alabilirsin.", "No hint found here. You can undo a move."],
+	"joints": ["Eklem", "Joint"],
+	"lift_path": [
+		"Paketler noktalı yay boyunca engelin üstünden geçebilir. Yalnızca iniş yeri önemli.",
+		"Parcels lift along the dotted arc. They can clear a block. Only the landing matters."
+	],
+	"make_room": [
+		"Yıldıza bağlanmak için dönüş alanı gerek. Bazı paketleri geçici olarak dışarı çıkar.",
+		"Make space to turn towards the star. Move some parcels outside the frame for now."
+	],
+	"return": ["Şimdi yıldıza giden yolu açık tutarak paketleri içeri topla.", "Fold back into the frame while keeping a path to the star."],
+	"above": ["Önceki paket yıldızın hemen üstünde olmalı.", "The previous parcel must sit directly above the star."],
+	"below": ["Önceki paket yıldızın hemen altında olmalı.", "The previous parcel must sit directly below the star."],
+	"west": ["Önceki paket yıldızın hemen solunda olmalı.", "The previous parcel must sit just left of the star."],
+	"east": ["Önceki paket yıldızın hemen sağında olmalı.", "The previous parcel must sit just right of the star."],
 	"direction": ["Bu eklem o yönde dönemez. Üzerindeki oku izle.", "This joint only turns the way its arrow points."],
 	"bounds": ["İşaretli paket alanın dışına çıkıyor.", "The marked parcel would land outside the board."],
 	"blocked": ["Çarpı işaretli hücreye paket bırakamazsın.", "A parcel cannot land on a crossed-out tile."],
 	"overlap": ["İki paket aynı yere iniyor. Başka bir eklem dene.", "Two parcels would land together. Try another joint."],
 	"save_error": ["İlerleme cihaza kaydedilemedi.", "Could not save on this device."],
 	"done": ["Teslim edildi!", "Delivered!"],
-	"all_done": ["16 teslimat tamam!", "All 16 delivered!"],
+	"all_done": ["%d teslimat tamam!", "All %d delivered!"],
 	"next": ["Sonraki bölüm", "Next level"],
 	"replay": ["Tekrar oyna", "Play again"],
 	"home": ["Ana menü", "Main menu"],
@@ -40,8 +58,8 @@ const COPY := {
 		"Fit every parcel in the green frame. Gaps are fine. The first parcel is fixed."
 	],
 	"joint_rule": [
-		"Sarı bir eklem seç. Sonraki paketlerin tümü, önceki paketin çevresinde 90° döner.",
-		"Pick a yellow joint. All parcels after it turn 90° around the parcel just before it."
+		"Sarı ekleme veya numarasına dokun. Sonraki paketler, önceki paketin çevresinde 90° döner.",
+		"Tap a yellow joint or its number. All parcels after it turn 90° around the preceding parcel."
 	],
 	"lift": [
 		"Dönerken paketler havaya kalkar. Engellerin üzerinden geçebilirler. Yalnızca iniş yerleri sayılır.",
@@ -56,8 +74,12 @@ const COPY := {
 		"An arrow on a joint allows only that turn. Blue shows the left preview, coral the right."
 	],
 	"socket": [
-		"Yıldız varsa yıldızlı son paketi o yuvaya getir. İstediğin kadar geri alabilirsin.",
-		"If there is a star, place the last parcel on it. Undo as many times as you like."
+		"Yıldızlı son paketi yıldızlı yuvaya getir. İpucu bir hamle önerir. İstediğin kadar kullan.",
+		"Fit the starred parcel on the star. Hint suggests a move for free, as often as you like."
+	],
+	"entry_rule": [
+		"Düz ok son bağlantıyı gösterir. Sondan bir önceki paket okun olduğu hücrede durmalı.",
+		"A straight arrow shows the last link. The second-to-last parcel must sit on the arrow tile."
 	],
 	"ok": ["Anladım", "Got it"],
 	"credits": ["Lisanslar", "Licenses"],

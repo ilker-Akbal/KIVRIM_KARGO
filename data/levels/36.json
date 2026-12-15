@@ -1,0 +1,13 @@
+{
+  "id": 36,
+  "size": [5, 6],
+  "start": [[3, 4], [2, 4], [1, 4], [1, 3], [2, 3], [3, 3], [3, 2], [3, 1]],
+  "target": [[2, 3], [3, 3], [4, 3], [2, 4], [3, 4], [4, 4], [2, 5], [3, 5], [4, 5]],
+  "blocked": [],
+  "socket": null,
+  "limits": {"1": -1, "4": -1},
+  "title_tr": "Düğüm",
+  "title_en": "The knot",
+  "tip_tr": "İki tek yönlü eklem arasında yer aç. Küçük bir uç dönüşüyle başlayabilirsin.",
+  "tip_en": "Make space between the two one-way joints. Try a small turn at the tip first."
+}

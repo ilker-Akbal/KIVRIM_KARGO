@@ -4,6 +4,7 @@ extends RefCounted
 const Ink = preload("res://scripts/ui/ink.gd")
 const Game = preload("res://scripts/core/game.gd")
 const Motion = preload("res://scripts/ui/motion.gd")
+const Rules = preload("res://scripts/core/rules.gd")
 
 var i: Ink
 var field: Rect2
@@ -32,7 +33,7 @@ func at(cell: Vector2i) -> Vector2:
 
 func nearest(p: Vector2) -> int:
 	var best := -1
-	var dist := maxf(47, step * 0.41)
+	var dist := maxf(50, step * 0.45)
 	for j in joint_centers.size():
 		var distance := p.distance_to(joint_centers[j])
 		if distance <= dist:
@@ -47,6 +48,10 @@ func render(game: Game, selected: int, motion: Motion, time: float) -> void:
 	var lift := motion.lift()
 	var moving := not motion.old.is_empty()
 	var show_selection := selected >= 0 and not moving and not game.won
+	if _level.id == 6 and show_selection and motion.invalid.is_empty():
+		for dir in [-1, 1]:
+			if game.preview(selected, dir).valid:
+				_lift_arc(at(game.cells[selected]), at(game.cells.back()), dir)
 	for idx in game.cells.size():
 		var point := at(game.cells[idx])
 		if moving and idx > motion.pivot:
@@ -60,14 +65,21 @@ func render(game: Game, selected: int, motion: Motion, time: float) -> void:
 		var a := points[idx]
 		var b := points[idx + 1]
 		i.line(a, b, Ink.NAVY, step * 0.29)
-		i.line(a, b, Color("#daa55a"), step * 0.23)
+		i.line(a, b, Ink.HONEY if show_selection and idx >= selected else Color("#daa55a"), step * 0.23)
 		i.c.draw_dashed_line(a, b, Ink.PAPER, 3, 6)
 	for idx in points.size():
 		var raised := lift if idx > motion.pivot else 0.0
 		var active := show_selection and idx > selected
 		var bad: bool = not motion.invalid.is_empty() and motion.invalid.cells[idx] in motion.invalid.bad
 		var settle := 1.0 - 0.07 * sin(PI * minf(1, motion.lid() * 5))
-		_parcel(points[idx], step * (0.786 + raised * 0.06) * settle, idx, active, raised, bad)
+		_parcel(points[idx], step * (0.786 + raised * 0.06) * settle, idx, active, raised, bad, show_selection and not active)
+	if _level.entry != Vector2i.ZERO and not moving and not Rules.delivery_ok(_level, game.cells):
+		# Point along the required link, from the preceding parcel towards the star.
+		# The marker stays in the preceding tile, so it cannot hide a joint or the star.
+		var entry := at(_level.socket + _level.entry)
+		i.disc(entry, step * 0.31, Ink.WHITE)
+		i.disc(entry, step * 0.278, Ink.TEAL)
+		i.arrow(entry, -Vector2(_level.entry), step * 0.35, Ink.WHITE, step * 0.078)
 	# A parcel may temporarily cover the destination. Keep its star visible.
 	if not moving and _level.socket in game.cells and game.cells.back() != _level.socket:
 		var badge := at(_level.socket) + Vector2(0.254, -0.254) * step
@@ -86,6 +98,17 @@ func render(game: Game, selected: int, motion: Motion, time: float) -> void:
 			_preview(motion.invalid, selected, motion.direction, true)
 	if motion.lid() > 0:
 		_delivery(motion.lid())
+
+
+func _lift_arc(pivot: Vector2, end: Vector2, direction: int) -> void:
+	var offset := end - pivot
+	var color := Ink.BLUE if direction < 0 else Ink.CORAL
+	var count := ceili(offset.length() * PI / 34)
+	for j in range(1, count):
+		var p := pivot + offset.rotated(direction * j * PI / (2 * count))
+		if field.has_point(p):
+			i.disc(p, 6.0, Ink.WHITE)
+			i.disc(p, 4.1, color)
 
 
 func _tiles(pack: float) -> void:
@@ -122,15 +145,18 @@ func _tiles(pack: float) -> void:
 			i.c.draw_dashed_line(inset - half * 0.83, inset + half * 0.83, Ink.TEAL, 2, 6)
 
 
-func _parcel(p: Vector2, s: float, idx: int, active: bool, lift: float, bad: bool) -> void:
+func _parcel(p: Vector2, s: float, idx: int, active: bool, lift: float, bad: bool, stationary: bool) -> void:
 	var rect := Rect2(p - Vector2.ONE * s * 0.5, Vector2.ONE * s)
 	var dark := idx % 2 == 0
 	var color := Ink.BLUE if dark else Ink.CORAL
 	var edge := Ink.NAVY if dark else Ink.RUST
 	var tape := Color("#83b7ce") if dark else Color("#ffd084")
+	if stationary and not bad:
+		color = color.lerp(Ink.PAPER, 0.32)
+		edge = edge.lerp(Ink.PAPER, 0.25)
 	var r := s * 0.193
 	if active or bad:
-		i.box(rect.grow(8.5), Ink.DANGER if bad else Ink.HONEY, r + 6, Ink.WHITE, 3)
+		i.box(rect.grow(minf(11.0, step * 0.11)), Ink.DANGER if bad else Ink.HONEY, r + 7, Ink.WHITE, 2)
 	i.box(Rect2(rect.position + Vector2(0, 5 + lift * 0.18 * s), rect.size), Color("#142b4438"), r)
 	i.box(rect, edge, r)
 	i.box(Rect2(rect.position, rect.size - Vector2(0, s * 0.084)), color, r)
@@ -153,22 +179,19 @@ func _parcel(p: Vector2, s: float, idx: int, active: bool, lift: float, bad: boo
 
 
 func _joint(p: Vector2, idx: int, selected: bool, pulse: bool, time: float) -> void:
-	var r := clampf(step * 0.217, 22, 33)
+	var r := clampf(step * 0.238, 22, 33)
 	if selected or pulse:
 		var offset := 6 * sin(time * 4.4) if pulse else 0.0
-		i.ring(p, r + 10 + offset, Ink.HONEY, 6)
+		i.ring(p, r + 8 + offset, Ink.HONEY, 6)
 		i.disc(p, r + 4, Ink.WHITE)
 	i.disc(p + Vector2(0, 3), r + 1, Color("#10213d77"))
 	i.disc(p, r, Ink.NAVY)
 	i.disc(p, r * 0.82, Ink.HONEY if not selected else Ink.WHITE)
-	i.c.draw_arc(p, r * 0.636, PI + 0.4, TAU - 0.65, 24, Ink.WHITE, 2.2, true)
 	var limit: int = _level.limits.get(str(idx), 0)
 	if limit != 0:
 		i.icon("right" if limit == 1 else "left", p, r * 1.14, Ink.NAVY)
 	else:
-		i.disc(p, r * 0.365, Ink.NAVY)
-		if selected:
-			i.disc(p, r * 0.19, Ink.HONEY)
+		i.label(str(idx + 1), p, roundi(r * 1.1), Ink.NAVY, 1000)
 
 
 func _preview(result: Dictionary, joint: int, dir: int, failed: bool) -> void:
@@ -177,7 +200,7 @@ func _preview(result: Dictionary, joint: int, dir: int, failed: bool) -> void:
 			i.ring(joint_centers[joint], step * 0.29, Ink.DANGER, 8)
 		return
 	var col := Ink.BLUE if dir < 0 else Ink.CORAL
-	var radius := clampf(step * 0.155, 15, 21)
+	var radius := clampf(step * 0.177, 16, 23)
 	var seen := []
 	for idx in range(joint + 1, result.cells.size()):
 		var cell: Vector2i = result.cells[idx]
@@ -186,20 +209,23 @@ func _preview(result: Dictionary, joint: int, dir: int, failed: bool) -> void:
 			continue
 		var p := at(cell)
 		var out := not field.has_point(p)
-		var mark := p + Vector2(dir * 0.19, -0.2 if dir < 0 else 0.2) * step
+		var mark := p + Vector2(dir * 0.23, dir * 0.23) * step
 		if out:
-			mark = mark.clamp(field.position - Vector2.ONE * 10, field.end + Vector2.ONE * 10)
+			mark = mark.clamp(field.position - Vector2.ONE * 5, field.end + Vector2.ONE * 5)
 		if mark in seen:
 			continue
 		seen.append(mark)
 		var outline := Ink.DANGER if bad else col
 		if not out:
 			var r := Rect2(p - Vector2.ONE * 0.412 * step, Vector2.ONE * 0.824 * step)
-			i.box(r, Color(outline, 0.12), step * 0.178, Color(outline, 0.92 if failed else 0.69), 6 if failed else 3)
+			i.box(r, Color(outline, 0.27 if bad else 0.13), step * 0.178, outline, 6 if bad else 3)
+			if bad:
+				i.disc(p, radius * 1.14, Ink.WHITE)
+				i.icon("close", p, radius * 1.84, Ink.DANGER)
 		i.disc(mark, radius + 3, Ink.WHITE)
 		i.disc(mark, radius, col)
 		i.icon("left" if dir < 0 else "right", mark, radius * 1.38, Ink.WHITE)
-		if bad:
+		if bad and out:
 			var x := mark + Vector2(radius * 0.78, -radius * 0.81)
 			i.disc(x, radius * 0.78, Ink.WHITE)
 			i.disc(x, radius * 0.666, Ink.DANGER)

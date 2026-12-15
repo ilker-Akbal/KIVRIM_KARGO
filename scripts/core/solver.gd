@@ -5,7 +5,26 @@ const Rules = preload("res://scripts/core/rules.gd")
 const Game = preload("res://scripts/core/game.gd")
 
 
-static func solve(level: Dictionary, max_states: int = 10000) -> Dictionary:
+static func solve(level: Dictionary, max_states: int = 10000, inspect := false) -> Dictionary:
+	return _search(level, max_states, false, inspect)
+
+
+## Search from the live chain without mutating gameplay or its history. A move
+## is exposed only if the entire route was confirmed by a fresh Game instance.
+static func hint(level: Dictionary, cells: Array, max_states := 10000) -> Dictionary:
+	if Rules.won(level, cells):
+		return {"status": "won"}
+	var current := level.duplicate()
+	current.start = cells
+	var result := _search(current, max_states, true, false)
+	if result.status == "solved":
+		if not result.verified:
+			return {"status": "limit"}
+		return {"status": "solved", "move": result.path[0]}
+	return {"status": result.status}
+
+
+static func _search(level: Dictionary, max_states: int, first_only: bool, inspect: bool) -> Dictionary:
 	# For one level all limits are static. The ordered cell array is the full
 	# dynamic state. Never modify it after using it as a dictionary key.
 	var queue := [_node(level.start, [], 1)]
@@ -22,6 +41,8 @@ static func solve(level: Dictionary, max_states: int = 10000) -> Dictionary:
 		var node: Dictionary = queue[head]
 		head += 1
 		if Rules.won(level, node.cells):
+			if first_only:
+				return {"status": "solved", "path": node.path, "verified": replay(level, node.path)}
 			# Gameplay stops here too. Keep exploring other nodes for the
 			# alternative routes and placements in the design report.
 			if finals.is_empty():
@@ -48,18 +69,24 @@ static func solve(level: Dictionary, max_states: int = 10000) -> Dictionary:
 				elif queue[index].path.size() == node.path.size() + 1:
 					# BFS finishes each layer before exploring the next one.
 					queue[index].ways += node.ways
-				queue[index].previous.append(source)
+				if not first_only:
+					queue[index].previous.append(source)
+				if inspect:
+					node.next[Vector2i(joint, dir)] = index
 	var complete := head == queue.size()
 	var status := "solved"
 	if finals.is_empty():
 		status = "unsolvable" if complete else "limit"
-	return {
+	var result := {
 		"status": status, "complete": complete, "path": path, "explored": head,
 		"verified": status == "solved" and replay(level, path),
 		"shortest_paths": shortest_paths, "shortest_finals": shortest_finals,
 		"finals": finals.size(), "silhouettes": silhouettes.size(),
-		"dead_ends": _count_dead_ends(queue, finals) if complete else -1
+		"dead_ends": _reverse_distances(queue, finals) if complete else -1
 	}
+	if inspect and complete:
+		result.graph = queue
+	return result
 
 
 ## Confirm the selected route from a fresh game, outside the search queue.
@@ -72,16 +99,21 @@ static func replay(level: Dictionary, path: Array) -> bool:
 
 
 static func _node(cells: Array, path: Array, ways: int) -> Dictionary:
-	return {"cells": cells, "path": path, "ways": ways, "previous": []}
+	return {"cells": cells, "path": path, "ways": ways, "previous": [], "next": {}, "distance": -1}
 
 
-## Count states where a player would have to undo or restart to win.
-static func _count_dead_ends(queue: Array, finals: Array) -> int:
+## Directed restrictions can make the inverse turn illegal. Walk real incoming
+## edges, treating every winning state as a zero-distance source.
+static func _reverse_distances(queue: Array, finals: Array) -> int:
 	var pending := finals.duplicate()
-	var reachable := {}
-	while not pending.is_empty():
-		var index: int = pending.pop_back()
-		if not reachable.has(index):
-			reachable[index] = true
-			pending.append_array(queue[index].previous)
-	return queue.size() - reachable.size()
+	for index in finals:
+		queue[index].distance = 0
+	var head := 0
+	while head < pending.size():
+		var node: Dictionary = queue[pending[head]]
+		head += 1
+		for index in node.previous:
+			if queue[index].distance == -1:
+				queue[index].distance = node.distance + 1
+				pending.append(index)
+	return queue.size() - pending.size()

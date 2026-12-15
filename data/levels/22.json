@@ -1,0 +1,13 @@
+{
+  "id": 22,
+  "size": [5, 6],
+  "start": [[1, 4], [0, 4], [0, 3], [0, 2], [1, 2], [2, 2], [2, 3]],
+  "target": [[1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3], [1, 4], [2, 4], [1, 5]],
+  "blocked": [],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Yedinci paket",
+  "title_en": "The seventh parcel",
+  "tip_tr": "Yedi paketle ilk deneme. Üst sıradaki eklemlerden birine dokunup önizlemeye bak.",
+  "tip_en": "Your first chain of seven. Tap a joint in the top row to preview a move."
+}

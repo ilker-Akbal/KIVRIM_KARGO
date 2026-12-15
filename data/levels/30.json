@@ -1,0 +1,13 @@
+{
+  "id": 30,
+  "size": [5, 6],
+  "start": [[2, 1], [1, 1], [1, 2], [2, 2], [3, 2], [3, 3], [2, 3], [1, 3]],
+  "target": [[0, 1], [1, 1], [2, 1], [0, 2], [0, 3], [0, 4], [1, 4], [2, 4]],
+  "blocked": [[3, 4]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Üç duvar",
+  "title_en": "Three walls",
+  "tip_tr": "Zinciri üç kenara yay. Uca yakın bir kıvrım orta bölgeyi açabilir.",
+  "tip_en": "Spread the chain along three sides. A bend near the tip can free up the middle."
+}

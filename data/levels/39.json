@@ -1,0 +1,13 @@
+{
+  "id": 39,
+  "size": [5, 5],
+  "start": [[1, 3], [1, 2], [2, 2], [3, 2], [4, 2], [4, 3], [4, 4]],
+  "target": [[1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [0, 3], [1, 3]],
+  "blocked": [],
+  "socket": null,
+  "limits": {"3": 1},
+  "title_tr": "Yol ayrımı",
+  "title_en": "Fork in the road",
+  "tip_tr": "Ortaya yakın bir eklem iki yöne de döner. İki seçenek de kısa bir yol açabilir.",
+  "tip_en": "One of the middle joints turns both ways. Either turn can open a short route."
+}
