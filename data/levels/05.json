@@ -1,0 +1,13 @@
+{
+  "id": 5,
+  "size": [5, 5],
+  "start": [[2, 1], [3, 1], [3, 2], [3, 3], [3, 4]],
+  "target": [[1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3]],
+  "blocked": [],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Dar köşe",
+  "title_en": "Tight corner",
+  "tip_tr": "Uzun kol kenara mı takılıyor? Önce son eklemi bükerek yer aç.",
+  "tip_en": "Does the long arm hit the edge? Bend the last joint first to make room."
+}

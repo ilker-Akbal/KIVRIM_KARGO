@@ -1,0 +1,13 @@
+{
+  "id": 8,
+  "size": [5, 5],
+  "start": [[1, 1], [2, 1], [3, 1], [3, 2], [3, 3]],
+  "target": [[1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3]],
+  "blocked": [],
+  "socket": null,
+  "limits": {"1": -1},
+  "title_tr": "Tek yön",
+  "title_en": "One way",
+  "tip_tr": "Ok işaretli eklem yalnızca sola döner. Öbür eklemler iki yöne de dönebilir.",
+  "tip_en": "The marked joint only turns left. The other joints can turn either way."
+}

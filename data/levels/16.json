@@ -1,0 +1,13 @@
+{
+  "id": 16,
+  "size": [5, 5],
+  "start": [[1, 1], [0, 1], [0, 2], [1, 2], [2, 2], [3, 2]],
+  "target": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
+  "blocked": [[3, 0], [2, 4]],
+  "socket": [2, 3],
+  "limits": {"3": -1},
+  "title_tr": "Son teslimat",
+  "title_en": "Final delivery",
+  "tip_tr": "Yıldıza son adımı hangi yönden atacağını düşün. Tek yönlü eklemi buna göre kullan.",
+  "tip_en": "Plan how to approach the star. Which way will the marked joint bend the chain?"
+}

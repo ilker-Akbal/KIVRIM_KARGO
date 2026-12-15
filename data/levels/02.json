@@ -1,0 +1,13 @@
+{
+  "id": 2,
+  "size": [4, 4],
+  "start": [[1, 2], [2, 2], [3, 2]],
+  "target": [[1, 1], [2, 1], [1, 2]],
+  "blocked": [],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Sağ mı, sol mu?",
+  "title_en": "Left or right?",
+  "tip_tr": "İki eklemi de kullan. Biri sola, diğeri sağa dönecek.",
+  "tip_en": "Use both joints. Turn one to the left and the other to the right."
+}

@@ -1,0 +1,13 @@
+{
+  "id": 13,
+  "size": [5, 5],
+  "start": [[2, 1], [3, 1], [3, 2], [4, 2], [4, 3], [4, 4]],
+  "target": [[1, 1], [2, 1], [1, 2], [2, 2], [3, 2], [1, 3], [2, 3], [3, 3]],
+  "blocked": [[0, 1], [2, 4]],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Küçük hazırlık",
+  "title_en": "A small adjustment",
+  "tip_tr": "Büyük dönüşten önce ucu içeri kıvır. Bu kez tek paketlik bir hamle yeterli.",
+  "tip_en": "Tuck in the tip before the big turn. Moving just one parcel will make enough room."
+}

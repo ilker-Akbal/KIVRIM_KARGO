@@ -1,0 +1,13 @@
+{
+  "id": 15,
+  "size": [5, 5],
+  "start": [[1, 2], [1, 3], [1, 4], [2, 4], [3, 4], [4, 4]],
+  "target": [[1, 1], [2, 1], [3, 1], [1, 2], [2, 2], [3, 2], [1, 3], [3, 3]],
+  "blocked": [],
+  "socket": null,
+  "limits": {"3": 1},
+  "title_tr": "Kemer",
+  "title_en": "The arch",
+  "tip_tr": "Kemerin ortasını boş bırak. Tek yönlü eklemin iki yanını birlikte düşün.",
+  "tip_en": "Leave the gap in the arch open. Plan both sides of the one-way joint together."
+}

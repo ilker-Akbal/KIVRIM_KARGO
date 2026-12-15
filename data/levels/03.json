@@ -1,0 +1,13 @@
+{
+  "id": 3,
+  "size": [5, 5],
+  "start": [[1, 2], [1, 1], [1, 0], [0, 0]],
+  "target": [[1, 1], [2, 1], [1, 2], [2, 2], [1, 3], [2, 3]],
+  "blocked": [],
+  "socket": null,
+  "limits": {},
+  "title_tr": "Uzun kol",
+  "title_en": "Long reach",
+  "tip_tr": "İlk eklemden sonraki üç paket birlikte döner. Çerçevede boş yer kalabilir.",
+  "tip_en": "Turn the first joint to swing three parcels at once. Gaps in the frame are fine."
+}
