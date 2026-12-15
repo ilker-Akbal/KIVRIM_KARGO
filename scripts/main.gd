@@ -23,6 +23,10 @@ func _layout() -> void:
 		if physical.x > 0 and physical.y > 0 and inset.has_area():
 			var ratio := size / physical
 			safe = safe.intersection(Rect2(inset.position * ratio, inset.size * ratio))
+	layout_safe(safe)
+
+
+func layout_safe(safe: Rect2) -> void:
 	if not safe.has_area():
 		return
 	var factor := minf(safe.size.x / 720.0, safe.size.y / 1240.0)

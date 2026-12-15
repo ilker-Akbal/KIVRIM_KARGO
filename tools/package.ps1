@@ -30,7 +30,7 @@ New-Item -Path (Join-Path $build '.gdignore') -ItemType File -Force | Out-Null
 if ($Target -ne 'Android') {
     $exe = Join-Path $windows 'KivrimKargo.exe'
     $pck = Join-Path $windows 'KivrimKargo.pck'
-    $zip = Join-Path $build 'KivrimKargo-Windows-x64-0.3.0.zip'
+    $zip = Join-Path $build 'KivrimKargo-Windows-x64-0.4.0.zip'
     Invoke-KivrimExport '--export-release' 'Windows Desktop' $exe
     # Check the actual converted scenes and JSON inside the PCK before shipping.
     Write-Host 'Testing the exported Windows PCK...'

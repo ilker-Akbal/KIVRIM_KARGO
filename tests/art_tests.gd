@@ -12,10 +12,12 @@ class GeometryInk:
 	extends Ink
 	var shapes: Dictionary = {}
 	var bounds: Rect2
+	var outline := 0
 
 	func reset() -> void:
 		shapes.clear()
 		bounds = Rect2()
+		outline = 0
 
 	func signature() -> String:
 		var keys := shapes.keys()
@@ -24,6 +26,8 @@ class GeometryInk:
 
 	func box(r: Rect2, color: Color, radius: float, border := Color.TRANSPARENT, width := 0) -> void:
 		shapes[var_to_str(["box", r, radius, width])] = true
+		if r.position == Vector2.ZERO and width > 0:
+			outline = width
 		bounds = bounds.merge(r)
 		super.box(r, color, radius, border, width)
 
@@ -39,10 +43,13 @@ class GeometryInk:
 
 	func line(a: Vector2, b: Vector2, col: Color, w: float) -> void:
 		shapes[var_to_str(["line", a, b, w])] = true
-		super.line(a, b, col, w) # Round caps call disc() at both endpoints.
+		bounds = bounds.merge(Rect2(a, b - a).abs().grow(w * 0.5))
+		super.line(a, b, col, w)
 
 	func path(points: Array, col: Color, w: float) -> void:
 		shapes[var_to_str(["path", points, w])] = true
+		for point in points:
+			bounds = bounds.merge(Rect2(point, Vector2.ZERO).grow(w * 0.5))
 		super.path(points, col, w)
 
 	func poly(points: Array, col: Color) -> void:
@@ -56,6 +63,7 @@ var checks := 0
 var failures := 0
 var station_signatures := {}
 var card_signatures := {}
+var compact_signatures := {}
 var ink: GeometryInk
 var stations: StationArt
 var cards: Postcards
@@ -66,6 +74,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_test_settling()
 	var canvas := Control.new()
 	root.add_child(canvas)
 	ink = GeometryInk.new(canvas)
@@ -77,10 +86,25 @@ func _run() -> void:
 	await process_frame
 	_check(station_signatures.size() == 30, "6 silhouettes + 6 × 4 station designs")
 	_check(card_signatures.size() == 24, "12 locked + 12 unlocked postcards")
+	_check(compact_signatures.size() == 24, "route-grid illustrations retain unique shapes")
 	canvas.free()
 	print("Art: %d checks, %d failed. %d station and %d postcard signatures." %
 		[checks, failures, station_signatures.size(), card_signatures.size()])
 	quit(0 if failures == 0 else 1)
+
+
+func _test_settling() -> void:
+	_check(StationArt.reveal_scale(0.0) == Vector2.ZERO, "no early prop")
+	_check(StationArt.reveal_scale(0.15, 0.18) == Vector2.ZERO, "flower delay")
+	var opening := StationArt.reveal_scale(0.35, 0, true)
+	_check(opening.x > opening.y and opening.y > 0, "awning unrolls from rail")
+	for delay in [0.0, 0.12, 0.18]:
+		var peak := 0.0
+		for k in 101:
+			var factor := StationArt.reveal_scale(k / 100.0, delay)
+			peak = maxf(peak, maxf(factor.x, factor.y))
+		_check(peak > 1.0 and peak < 1.10, "gentle upgrade overshoot")
+		_check(StationArt.reveal_scale(1.0, delay) == Vector2.ONE, "exact landing")
 
 
 func _test_drawings() -> void:
@@ -100,6 +124,12 @@ func _test_drawings() -> void:
 				_check(_station(id, stage, false, 0.0) == previous, label + " starts at prior stage")
 				_check(_station(id, stage, false, 0.5) == sig, label + " new elements appear")
 			previous = sig
+		_check(_station(id, 3, false, 1.1) == previous, "upgrade stops at last frame")
+		var width := ink.outline
+		ink.high_contrast = true
+		_station(id, 3, false)
+		_check(ink.outline > width, "stronger station border")
+		ink.high_contrast = false
 	for id in range(1, 13):
 		for locked in [true, false]:
 			var label := "postcard %d locked=%s" % [id, locked]
@@ -107,6 +137,16 @@ func _test_drawings() -> void:
 			_check(not card_signatures.has(sig), label + " unique geometry")
 			card_signatures[sig] = true
 			_check(sig == _card(id, locked, 0.45), label + " thumbnail matches")
+			var shapes := ink.shapes.size()
+			var width := ink.outline
+			var compact := _card(id, locked, 0.23)
+			compact_signatures[compact] = true
+			if not locked:
+				_check(ink.shapes.size() < shapes, label + " simplified route-grid geometry")
+			ink.high_contrast = true
+			_card(id, locked, 1.0)
+			_check(ink.outline > width, label + " stronger high-contrast border")
+			ink.high_contrast = false
 
 
 func _station(id: int, stage: int, locked: bool, progress := 1.0, scale := 1.0) -> String:

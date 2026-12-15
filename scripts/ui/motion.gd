@@ -1,8 +1,15 @@
 extends RefCounted
-## The rules commit before a turn starts. Render only the old snapshot until landing.
-const TURN := 0.34
-const PACK := 1.1
-const INVALID := 1.36
+## Visual clock only. The game commits the new integer cells before begin().
+## Cue offsets are measured from the successful input, including delivery.
+const LIFT_AT := 0.012
+const TURN_AT := 0.050
+const LAND_AT := 0.225
+const STAMP_AT := 0.790
+const TURN := 0.265
+const GUARD := 0.280
+const PACK := 0.800
+const INVALID := 0.82
+const NUDGE := 0.17
 
 var old: Array = []
 var pivot := -1
@@ -32,11 +39,12 @@ func clear_warning() -> void:
 
 func begin(cells: Array, joint: int, dir: int, completed: bool) -> void:
 	clear()
+	# Game keeps immutable snapshots for undo. Do not edit this array in place.
 	old = cells if enabled else []
 	pivot = joint
 	direction = dir
 	delivering = completed
-	guard = TURN + 0.045 if enabled else 0.23
+	guard = GUARD if enabled else 0.23
 
 
 func reject(result: Dictionary, joint: int, dir: int) -> void:
@@ -45,7 +53,7 @@ func reject(result: Dictionary, joint: int, dir: int) -> void:
 	invalid_left = INVALID
 	pivot = joint
 	direction = dir
-	guard = 0.17
+	guard = NUDGE
 
 
 func busy() -> bool:
@@ -54,11 +62,12 @@ func busy() -> bool:
 
 func tick(delta: float) -> bool:
 	guard = maxf(0, guard - delta)
-	invalid_left = maxf(0, invalid_left - delta)
-	if invalid_left == 0:
-		invalid = {}
+	if invalid_left > 0:
+		invalid_left = maxf(0, invalid_left - delta)
+		if invalid_left == 0:
+			clear_warning()
 	elapsed += delta
-	if elapsed >= TURN:
+	if not old.is_empty() and (not enabled or elapsed >= TURN):
 		old = []
 	if delivering and (not enabled or elapsed >= TURN + PACK):
 		delivering = false
@@ -72,15 +81,33 @@ func lid() -> float:
 	return clampf((elapsed - TURN) / PACK, 0, 1)
 
 
+func accent() -> float:
+	if old.is_empty():
+		return 0.0
+	return smoothstep(0, TURN_AT, elapsed) * (1 - smoothstep(TURN_AT, 0.132, elapsed))
+
+
 func angle() -> float:
-	return direction * PI * 0.5 * smoothstep(0, TURN, elapsed)
+	# Lift and landing overlap the sweep, with zero angular speed at contact.
+	var fraction := smoothstep(TURN_AT - 0.016, LAND_AT - 0.009, elapsed)
+	return direction * PI * 0.5 * fraction
 
 
 func lift() -> float:
-	return sin(PI * clampf(elapsed / TURN, 0, 1)) if not old.is_empty() else 0.0
+	if old.is_empty():
+		return 0.0
+	return smoothstep(LIFT_AT, 0.085, elapsed) * (1 - smoothstep(0.155, LAND_AT, elapsed))
+
+
+func seat() -> float:
+	if old.is_empty() or elapsed <= LAND_AT:
+		return 0.0
+	# A single fast compression and soft rebound, without changing grid position.
+	return sin(PI * clampf((elapsed - LAND_AT) / (TURN - LAND_AT), 0, 1))
 
 
 func shift() -> float:
-	if not enabled or invalid.is_empty() or elapsed >= 0.32:
-		return 0
-	return 8 * sin(elapsed * 64) * (1 - elapsed / 0.32)
+	if not enabled or invalid.is_empty() or elapsed >= NUDGE:
+		return 0.0
+	var t := elapsed / NUDGE
+	return direction * 7.0 * sin(TAU * t) * (1 - smoothstep(0, 1, t))

@@ -1,32 +1,36 @@
-# KIVRIM KARGO · Faz 3 · v0.3.0
+# KIVRIM KARGO · Faz 4 · v0.4.0
 
-**15 Aralık 2026** · Godot 4.7.2 · GDScript · Compatibility · TR/EN · Windows x64 ve Android debug
+**15 Aralık 2026** · Godot 4.7.2 · GDScript · Compatibility · TR/EN · Çevrim dışı
 
-## Oyun ve ilerleme
+## Oyun ve görünüm
 
-**108 bölüm, 12 posta rotası.** Devam Et sıradaki teslimatı açar. Her dokuz teslimatta bir kart albüme eklenir. İki rota bitince ilgili istasyon açılır. Altı istasyonun her birinde posta kutusu ve çiçekler 3 pul, tente ve paket standı 6 pul, flamalar ve aydınlatma 9 pul tutar. 18 kozmetik aşama için toplam 108 pul yeterlidir. Oyun reklamsız ve çevrim dışıdır.
+108 bölümün JSON verileri ve oyun kuralları `9cf73c0` ile aynı. 12 rota, 12 kart, 6 istasyon ve 18 geliştirme korundu. İstasyon başına 3 + 6 + 9 pul, toplam 108 pul gerekiyor.
 
-[Kayıt sistemi](../scripts/services/profile.gd) ilk tamamlamaları ve en iyi hamle sayılarını saklar. Kazanılan pul benzersiz teslimatlardan, harcanan pul doğrulanmış aşamalardan hesaplanır. Kartlar rota ilerlemesinden gelir. Aynı bölümü yeniden bitirmek ödülü tekrarlamaz. Kayıt sonuç animasyonundan önce yazılır. v1 ve v2 dosyaları kendi sürümlerinin özetiyle doğrulanır, bir sonraki kayıtta v3 olur.
+[Seçilen eklem](ekranlar/uzun-secim-v4.png) hareket edecek paketleri vurguluyor. [Sol ve sağ önizlemeler](ekranlar/iki-yon-v4.png) şekil ve okla, [geçersiz iniş](ekranlar/sinir-v4.png) çarpı ve kısa açıklamayla ayrılıyor. [265 ms'lik dönüşte](ekranlar/kivrim-v4.png) zincir birlikte yükselip iniyor. Kazanılan pul ve kart [atlanabilir damga](ekranlar/damga-v4.png) ve [sonuçtan](ekranlar/sonuc-v4.png) önce kaydediliyor. 006, 014, 016, 037, 054, 090 ve 108'de bağlama göre kısa açıklamalar var.
 
-**055–108** için en kısa yollar 7–14 hamle. 54'ünde ilk eklem tercihi maliyeti değiştiriyor, 36'sında ilk hamlede daha çok paketi çerçeveye almak yolu uzatabiliyor. 38'inde birden fazla son şekil var. 20 yeni yönlü teslimatta ok, en kısa yolu değiştiriyor. 108'in iki farklı 12 hamlelik çözümü oynatıldı. [Bölüm bazında kanıtlar ve çözüm yolları](COZUM_RAPORU.md)
+[Rotalar](ekranlar/rotalar-v4.png), [istasyonlar](ekranlar/iskele-3.png) ve [albüm](ekranlar/album-v4.png) ortak görsel dili kullanıyor. [Ayarlarda](ekranlar/ayarlar-xl.png) üç metin boyutu, yüksek kontrast, animasyon anahtarı, ana ses, efekt düzeyi ve sessize alma var. 12 özgün efekt çevrim dışı çalışıyor. v1/v2/v3 dosyaları kendi özetleriyle doğrulanıp ilk başarılı kayıtta v4'e geçiyor.
 
 ## Doğrulama
 
-Başlangıçta `18272c3` üzerinde 433.973 kontrol geçti. **v0.3.0 için 1.353.535 kontrol, 0 hata.** Tekrar çalıştırmalar bu sayıya dahil edilmedi.
+Başlangıçta v0.3.0'ın 1.353.535 kontrolü geçti. **v0.4.0'da 1.378.761 kontrol geçti, 0 hata.** Paket testleri ve tekrarlar toplama eklenmedi.
 
-| Grup | Doğrulanan davranış |
-|---|---|
-| Kurallar ve BFS · 1.286.695 | 108/108 çözüm, 21.443 durum, 286.208 yön ve eklem önizlemesi, 908 çözüm hamlesi, 1.179 geçerli ipucu. İlk 54 bölümün verileri, geçişleri, kazanma koşulları, çözüm ölçümleri ve önceki 488 ipucu korundu. |
-| Kayıt, ekonomi ve ses · 889 | v1/v2 geçişleri, v3 yeniden yükleme, 108 pul sınırı, kartlar, 18 harcama, yinelenen işlem, yetersiz bakiye, yazma hatası, bozuk kayıt ve yedek. |
-| Arayüz · 65.661 | 108 bölüm, 432 oyun yerleşimi, TR/EN menüler, dokunma, fare, kaydırma, çift giriş, geri alma, animasyon atlama ve ödül sırasında yeniden yükleme. 360×640, 720×1280, 1080×1920 ve 1080×2400 sınandı. |
-| Çizimler · 290 | Altı istasyonun kilitli, temel ve geliştirilmiş görünümleri ile 12 kartın açık ve kilitli çizimlerinde renklerden bağımsız şekiller ve sınırlar karşılaştırıldı. |
-| Windows | ZIP'teki dört dosya asıllarıyla eşleşti. Çıkarılan EXE headless çalıştı. Arşivdeki PCK üzerinde 108 bölümlük arayüz testi geçti. |
-| Android | v2 ve v3 APK imzaları doğrulandı. Paket 108 özgün JSON dosyası içeriyor. Pixel 8 emülatöründe donanım hızlandırmalı kurulum ve ADB dokunuşları sınandı. |
+| Grup | Kontrol | Sonuç |
+|---|---:|---|
+| [Kurallar ve BFS](COZUM_RAPORU.md) | 1.287.292 | 108/108 çözüm, 908 hamle, 21.443 durum, 286.208 önizleme ve 1.179 ipucu doğrulandı. |
+| Arayüz | 65.677 | 432 yerleşim, 108 bölüm, kaydırma, ödüller ve menüler. |
+| Erişilebilirlik | 16.249 | 960 yerleşim, TR/EN, klavye odağı, metin ve kontrast. 360×640, 720×1280, 1080×1920, 1080×2400 ve güvenli alan simülasyonu. |
+| Tahta ve hareket | 8.082 | Önizleme, dönüş, hızlı giriş, geri alma, baştan başlatma, animasyon kapatma ve atlama. |
+| Kayıt ve ses | 1.053 | Eski kayıtlar, yedek, tekil ödül ve satın alma, bakiye, ses kanalları ve efektler. |
+| Çizim | 408 | 30 istasyon ve 24 kart görünümünün geometrisi. |
 
-Tamamlanmış v0.2.0 test kaydıyla uygulama yerinde güncellendi. [Altı rota, 54 pul ve 055](ekranlar/rotalar-054.png) açıldı. 54 rekor ve ayarlar korundu. İlk geliştirme 3 pul tuttu. [055 yedi hamlede bir pul kazandırdı](ekranlar/teslimat-055.png). Ayrı bir 62 teslimatlık kayıtta 063 on hamlede tamamlandı. [Elma Bahçesi kartı](ekranlar/kart-063.png) [albümde](ekranlar/album-07.png) göründü. [Çarşı Meydanı'nın üç aşaması](ekranlar/istasyon-01.png) açıldı. Yeniden başlatınca bakiye 45, sıradaki bölüm 064 idi.
+**Android.** İmza şemaları v2/v3 doğrulandı. Pixel 8 emülatöründe v0.3.0 üzerine APK güncellendi. [54 teslimat ve 42 pul](ekranlar/guncelleme-054.png), 54 rekor, istasyonlar ve tercihler korundu. ADB dokunuşlarıyla [055 yedi hamlede tamamlandı](ekranlar/guncelleme-055.png). Rota, istasyon ve albüm açıldı. Yeniden başlatınca [056, 43 pul](ekranlar/guncelleme-056.png), altı kart ve yeni ayarlar korundu.
 
-## Paketler ve açık testler
+**Windows.** ZIP'ten temiz çıkarılan dört dosya asıllarıyla bire bir eşleşti. EXE headless açıldı. Çıkarılan PCK üzerinde 65.677 arayüz kontrolü geçti.
 
-[Windows ZIP](../build/KivrimKargo-Windows-x64-0.3.0.zip) · [EXE](../build/windows/KivrimKargo.exe) ve [PCK](../build/windows/KivrimKargo.pck) · [Android APK](../build/android/KivrimKargo-debug.apk)
+## Açık noktalar ve paketler
 
-SwiftShader'ın doğrudan GLES sürücüsünde `GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)` hatası tekrarlandı. Geçici emülatörde oyuna özel ANGLE seçimiyle ana menü ve rota ekranı çalıştı. Donanım hızlandırmada bu ayar gerekmedi. Bazı emülatör girişleri gecikti ve tekrar gerektirdi. Fiziksel cihaz performansı, insanlarla zorluk dengesi ve Windows'ta görsel oyun testi bekliyor. iOS derlemesi yapılmadı.
+[Android performansında](PERFORMANS_RAPORU.md) 58,51 FPS / 24,45 ms p95 ve tekrarda 57,50 FPS / 25,81 ms p95 ölçüldü. **58 FPS ve 20 ms hedefleri birlikte karşılanmadı.** Doğrudan SwiftShader GLES sürücüsünde boş sahnede de bağlama hatası var.
+
+[Android görüntüleri](ekranlar) incelendi. Küçük okların kenarları ve büyük yazı boşlukları düzeltildi. [054'ün yoğun önizlemesinde](ekranlar/kontrast-v4.png) bir hücrede birden çok işaret bulunabiliyor. Bazı uzun etiketler sığdırılıyor. Test edilen dikdörtgen kontrollerin en dar boyutu 360 piksel genişlikte 45 pikseldi. Gerçek parmakla eklem seçimi, fiziksel telefon performansı, sesin dinleme değerlendirmesi, Windows görsel testi ve [insan oyuncu testi](OYUNCU_TEST_PLANI.md) **NOT TESTED**.
+
+[Windows ZIP](../build/KivrimKargo-Windows-x64-0.4.0.zip) · [EXE](../build/windows/KivrimKargo.exe) ve [PCK](../build/windows/KivrimKargo.pck) · [Android debug APK](../build/android/KivrimKargo-debug.apk)

@@ -6,7 +6,7 @@ static func route(i: Ink, a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> voi
 	for j in range(0, 60, 2):
 		var p := a.bezier_interpolate(b, c, d, j / 60.0)
 		var q := a.bezier_interpolate(b, c, d, (j + 0.84) / 60.0)
-		i.line(p, q, Color("#d6b895"), 4)
+		i.c.draw_line(p, q, Color("#d6b895"), 4, true)
 
 
 static func sparkle(i: Ink, p: Vector2, r: float, col: Color) -> void:
@@ -45,7 +45,7 @@ static func mascot(i: Ink, p: Vector2, sc: float, time: float) -> void:
 		i.box(Rect2(at - Vector2(11, 17), Vector2(22, 34)), Ink.NAVY, 11)
 		i.disc(at - Vector2(2, 8), 4, Ink.WHITE)
 		i.line(at + Vector2(sign_x * 9 - 9, 26), at + Vector2(sign_x * 9 + 9, 26), Color("#ffad86"), 11)
-	i.c.draw_arc(Vector2(0, 25), 21, 0.23, PI - 0.23, 25, Ink.NAVY, 8, true)
+	i.arc(Vector2(0, 25), 21, 0.23, PI - 0.23, 25, Ink.NAVY, 8, true)
 	i.box(Rect2(-88, 63, 58, 23), Ink.WHITE, 6)
 	for j in 7:
 		i.line(Vector2(-79 + j * 6.3, 69), Vector2(-79 + j * 6.3, 80), Ink.BLUE, 2 if j % 2 else 4)

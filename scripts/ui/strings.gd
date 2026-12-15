@@ -45,7 +45,22 @@ const COPY := {
 	"settings": ["Ayarlar", "Settings"],
 	"progress": ["%d / %d teslimat", "%d / %d delivered"],
 	"language": ["Dil", "Language"],
-	"sound": ["Ses efektleri", "Sound effects"],
+	"sound": ["Ses", "Sound"],
+	"master": ["Ana ses", "Master"],
+	"effects": ["Efektler", "Effects"],
+	"contrast": ["Yüksek kontrast", "High contrast"],
+	"text_scale": ["Metin boyutu", "Text size"],
+	"text_0": ["Normal", "Normal"],
+	"text_1": ["Büyük", "Large"],
+	"text_2": ["Çok büyük", "Extra large"],
+	"upcoming": ["Sırada", "Next"],
+	"order": ["İki farklı başlangıcı karşılaştır. Hangisi sonraki dönüşe yer açıyor?", "Compare two openings. Which leaves room for the next turn?"],
+	"compare": ["Dönüş sırasını değiştirince uç nereye ulaşabilir?", "Try switching the order. Where could the tip reach?"],
+	"link": ["Son paket yıldıza, önceki paket ok işaretli kareye gelmeli.", "The last parcel goes on the star, the one before it on the arrow."],
+	"joint_picker": ["Aşağıdaki numaralarla eklem seç. Çerçeveli paketler birlikte döner.", "Choose a joint by number below. Outlined parcels move together."],
+	"detour": ["Daha çok paketi içeri alan ilk hamle, yolu uzatabilir.", "An opening that fits more parcels inside can take longer to solve."],
+	"last_link": ["Son bağlantıyı okla hizala. Yıldızı son pakete ayır.", "Line up the final link with the arrow. Keep the star for the last parcel."],
+	"moving": ["%d. eklemden sonraki %d paket birlikte dönecek.", "Joint %d will move %d parcels together."],
 	"animations": ["Animasyonlar", "Animations"],
 	"on": ["Açık", "On"],
 	"off": ["Kapalı", "Off"],
@@ -103,6 +118,10 @@ const COPY := {
 	"lift": [
 		"Dönerken paketler havaya kalkar. Engellerin üzerinden geçebilirler. Yalnızca iniş yerleri sayılır.",
 		"Parcels lift up as they turn. They can pass over obstacles. Only the landing cells count."
+	],
+	"preview_rule": [
+		"Sol önizleme sola, sağ önizleme sağa kıvrılan okla gösterilir. Çarpı geçersiz inişi belirtir.",
+		"Follow the curved arrows to preview a left or right turn. A cross marks an invalid landing."
 	],
 	"collision": [
 		"Paketler üst üste, çarpıların üstüne veya alanın dışına inemez. Kırmızı çarpılar hatayı gösterir.",

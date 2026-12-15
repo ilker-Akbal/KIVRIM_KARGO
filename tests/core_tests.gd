@@ -9,6 +9,7 @@ const Solver = preload("res://scripts/core/solver.gd")
 const Quality = preload("res://tests/quality.gd")
 const REPORT := "res://docs/COZUM_RAPORU.md"
 const BASELINE := "res://tests/fixtures/levels_v2.tsv"
+const V3_EXTENSION := "res://tests/fixtures/levels_v3.tsv"
 # v0.1.0 reference values for minimum moves, visited states, shortest paths and finals.
 const LEGACY := [
 	[1,10,1,2], [2,10,2,1], [2,27,2,4], [3,33,4,1], [3,51,2,4], [3,47,1,4],
@@ -219,12 +220,13 @@ func _test_delivery() -> void:
 		_check(not Rules.delivery_ok(level, [level.socket - direction, level.socket]), "reverse link")
 
 
-## Locked v0.2.0 fixture from commit 18272c3. Each row includes the metrics
-## and sample route from its solution report, normalized JSON hash, exact
-## action graph with board coordinates, and the previous live hint outputs.
-func _baseline() -> Dictionary:
+## Commit 9cf73c0 retained the 54 rows from 18272c3 byte for byte.
+## The second fixture completes the baseline without duplicating those rows.
+## Both cover metrics, a route, normalized JSON, the action graph with
+## board coordinates, and live hints from every sampled position.
+func _baseline(path: String) -> Dictionary:
 	var reference := {}
-	var file := FileAccess.open(BASELINE, FileAccess.READ)
+	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return reference
 	file.get_line()
@@ -236,8 +238,8 @@ func _baseline() -> Dictionary:
 	return reference
 
 
-func _v2(level: Dictionary, result: Dictionary, hints: String, reference: Dictionary) -> void:
-	var label := "v0.2.0 %03d " % level.id
+func _regression(level: Dictionary, result: Dictionary, hints: String, reference: Dictionary) -> void:
+	var label := "9cf73c0 %03d " % level.id
 	var row: PackedStringArray = reference.get(level.id, PackedStringArray())
 	_check(row.size() == 11, label + "baseline present")
 	if row.size() != 11:
@@ -260,8 +262,12 @@ func _v2(level: Dictionary, result: Dictionary, hints: String, reference: Dictio
 func _test_campaign(count: int) -> void:
 	var rows := PackedStringArray()
 	var layouts := {}
-	var baseline := _baseline()
+	var baseline := _baseline(BASELINE)
 	_check(baseline.size() == Quality.BASE, "complete v0.2.0 baseline")
+	baseline.merge(_baseline(V3_EXTENSION))
+	_check(baseline.size() == 108 and Levels.COUNT == 108, "complete v0.3.0 reference")
+	_check(Array(DirAccess.get_files_at("res://data/levels")).filter(
+		func(path: String) -> bool: return path.ends_with(".json")).size() == 108, "108 JSON assets")
 	for id in range(1, count + 1):
 		var before := _failures
 		var level := Levels.load_level(id)
@@ -284,8 +290,7 @@ func _test_campaign(count: int) -> void:
 		_check(result.graph[0].distance == result.path.size(), name + " exact reverse distance")
 		_check(_exact_costs(level, result.graph), name + " costs at every reachable state")
 		var hints := _test_hints(level, result)
-		if id <= Quality.BASE:
-			_v2(level, result, hints, baseline)
+		_regression(level, result, hints, baseline)
 		var seen := {}
 		_walk(game, seen)
 		_check(result.explored == seen.size(), name + " DFS/BFS state count")
@@ -335,6 +340,8 @@ func _test_campaign(count: int) -> void:
 		_check(_quality.v2_misleading == 23, "v2 misleading openings")
 		_check(_quality.risk_ok and _quality.risks.size() == 3, "risk measurements")
 	if _verified == Levels.COUNT and _failures == 0:
+		_check([_turns, _states, _previews, _hints] == [908, 21443, 286208, 1179],
+			"9cf73c0 replay, reachable states, preview and suggestion totals")
 		_check(_quality.choice_count >= 25, "25 new different-joint counterfactuals")
 		_check(_quality.temptations.size() >= 12, "12 new misleading openings")
 		_check(_quality.routes.size() == 6, "new route metrics")
@@ -468,7 +475,7 @@ func _route_text(path: Array) -> String:
 
 
 func _write_report(rows: PackedStringArray) -> void:
-	var body := """# KIVRIM KARGO · v0.3.0 · Çözüm ve karar analizi
+	var body := """# KIVRIM KARGO · v0.4.0 · Çözüm ve karar analizi
 
 Godot %s ile %d/%d bölüm doğrulandı. BFS toplam %d ayrı durum inceledi.
 Her bölümden bir en kısa çözüm seçildi ve bu çözümler gerçek oyun kodunda
@@ -477,15 +484,16 @@ erişilen tüm durumlarda %d yön ve eklem seçiminin önizlemesi, hamle sonucu
 ve geri alma davranışı denetlendi. Dönüş ve yansımalar hesaba katıldığında
 aynı düzeni tekrarlayan bölüm bulunmadı.
 
-**İlk 54 bölüm korundu.** `18272c3` sürümündeki JSON dosyalarının satır sonları
-eşitlendikten sonra alınan özetleri, altı BFS ölçümü, örnek çözüm dizileri,
-tüm erişilebilir konumlar, geçerli hamleler ve kazanma durumları aynı kaldı.
-İlk 16 bölümün v0.1.0 ölçümleri de doğrulandı. Referans veriler
-[`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv) dosyasında.
+**108 bölümün tamamı korundu.** Her bölüm için v0.3.0 (`9cf73c0`) ile
+karşılaştırılan JSON özeti, altı BFS ölçümü, örnek çözüm, tüm erişilebilir
+konumlar, geçerli hamleler ve kazanma durumları aynı kaldı. JSON özetinde
+satır sonları eşitlendi. İlk 54 bölümün önceki sürümden gelen referansı
+[`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv), kalan 54 bölümün referansı
+[`levels_v3.tsv`](../tests/fixtures/levels_v3.tsv) dosyasında.
 
 İpuçları başlangıçta, her geçerli ilk hamleden sonra ve örnek yolların
 devamında sınandı. Önerilen %d hamlenin her biri kalan en az hamle sayısını
-bir azalttı. İlk 54 bölümdeki 488 öneri önceki sürümle aynı.
+bir azalttı. Denenen her konumda önerilen eklem ve yön v0.3.0 ile aynı.
 
 ## Bölümlere göre çözümler
 

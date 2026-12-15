@@ -1,6 +1,28 @@
 extends RefCounted
 ## Shared palette, lettering, vector glyphs and touch targets in 720-unit coordinates.
 const FONT = preload("res://assets/Nunito.ttf")
+const MASK = preload("res://assets/stencils.svg")
+const SOLID := Rect2(60, 60, 8, 8)
+const CIRCLE := Rect2(2, 2, 124, 124)
+const TILE := Rect2(258, 258, 124, 124)
+const CASE := Rect2(386, 258, 124, 124)
+const TAPE := Rect2(2, 386, 124, 124)
+const BARCODE := Rect2(130, 386, 124, 124)
+const FIBRES := Rect2(258, 386, 124, 124)
+const HALO := Rect2(386, 386, 124, 124)
+static var NO_UV := PackedVector2Array()
+const GLYPHS := {"left":0, "right":1, "restart":0, "undo":2, "lock":3, "back":4, "next":5,
+	"check":6, "close":7, "blocked":7, "play":8, "tip":9, "station":10, "album":11, "grid":12,
+	"settings":13, "entry":14, "star":15}
+const TEXT_SCALE := [1.0, 1.14, 1.28]
+const DARK := Color("#071e34")
+const FOREST := Color("#005343")
+const BRICK := Color("#a02818")
+const TITLE := 47
+const BODY := 29
+const SMALL := 25
+const MARGIN := 36
+const RADIUS := 30
 const PAPER := Color("#fff6e4")
 const WHITE := Color("#fffdf6")
 const NAVY := Color("#1c3650")
@@ -16,15 +38,18 @@ const PINK := Color("#ffe0d8")
 const DANGER := Color("#bc3742")
 
 var c: Control
+var high_contrast := false
+var text_size := 0
 var hits := {}
 var down := ""
 var hover := ""
 var _fonts := {}
-var _boxes := {}
+var _metrics := {700: {}, 850: {}, 1000: {}}
 
 
 func _init(canvas: Control) -> void:
 	c = canvas
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for weight in [700, 850, 1000]:
 		var face := FontVariation.new()
 		face.base_font = FONT
@@ -32,79 +57,168 @@ func _init(canvas: Control) -> void:
 		_fonts[weight] = face
 
 
+# One small alpha atlas. Split each rounded shape into straight spans and
+# four corners, keeping native texture batches instead of a mesh per corner.
 func box(r: Rect2, color: Color, radius: float, border := Color.TRANSPARENT, width := 0) -> void:
-	if r.size.x <= 0 or r.size.y <= 0:
+	if not r.has_area():
 		return
-	var rad := roundi(radius)
-	var key := [color, rad, border, width]
-	if not _boxes.has(key):
-		var style := StyleBoxFlat.new()
-		style.bg_color = color
-		style.set_corner_radius_all(rad)
-		style.set_border_width_all(width)
-		style.border_color = border
-		style.corner_detail = 12
-		if _boxes.size() > 128:
-			_boxes.clear()
-		_boxes[key] = style
-	c.draw_style_box(_boxes[key], r)
+	var rad := minf(radius, minf(r.size.x, r.size.y) * 0.5)
+	if color.a > 0:
+		_round(r, color, rad, 0.0)
+	if width > 0 and border.a > 0:
+		_round(r, border, rad, width)
+
+
+func _round(r: Rect2, tint: Color, rad: float, stroke: float) -> void:
+	if rad < 1:
+		c.draw_rect(r, tint, stroke == 0, maxf(1.0, stroke))
+		return
+	# Most tiles and parcels have a fixed corner-to-side ratio. They can
+	# share a single quad instead of cutting the same corners every frame.
+	if not stroke and is_equal_approx(r.size.x, r.size.y):
+		var ratio := rad / r.size.x
+		if ratio > 0.132 and ratio < 0.251:
+			var src := TILE if ratio < 0.166 else (CASE if ratio < 0.218 else HALO)
+			c.draw_texture_rect_region(MASK, r, src, tint)
+			return
+	var tile := clampi(roundi(stroke*15.5/rad), 1, 9) if stroke > 0 else 0
+	var base := Vector2((tile%4)*128+2, floorf(tile/4.0)*128+2)
+	var a := r.position
+	var b := r.end - Vector2.ONE*rad
+	var span := r.size - Vector2.ONE*rad*2.0
+	c.draw_texture_rect_region(MASK, Rect2(a.x, a.y, rad, rad), Rect2(base.x, base.y, 62, 62), tint)
+	c.draw_texture_rect_region(MASK, Rect2(b.x, a.y, rad, rad), Rect2(base.x+62, base.y, 62, 62), tint)
+	c.draw_texture_rect_region(MASK, Rect2(a.x, b.y, rad, rad), Rect2(base.x, base.y+62, 62, 62), tint)
+	c.draw_texture_rect_region(MASK, Rect2(b.x, b.y, rad, rad), Rect2(base.x+62, base.y+62, 62, 62), tint)
+	var thickness := minf(rad, stroke) if stroke else rad
+	if span.x > 0.01:
+		if stroke:
+			c.draw_texture_rect_region(MASK, Rect2(a.x+rad, a.y, span.x, thickness), SOLID, tint)
+			c.draw_texture_rect_region(MASK, Rect2(a.x+rad, r.end.y-thickness, span.x, thickness), SOLID, tint)
+		else:
+			c.draw_texture_rect_region(MASK, Rect2(a.x+rad, a.y, span.x, r.size.y), SOLID, tint)
+	if span.y > 0.01:
+		c.draw_texture_rect_region(MASK, Rect2(a.x, a.y+rad, thickness, span.y), SOLID, tint)
+		c.draw_texture_rect_region(MASK, Rect2(r.end.x-thickness, a.y+rad, thickness, span.y), SOLID, tint)
 
 
 func disc(p: Vector2, r: float, col: Color) -> void:
-	c.draw_circle(p, r, col, true, -1, true)
+	c.draw_texture_rect_region(MASK, Rect2(p - Vector2.ONE*r, Vector2.ONE*r*2), CIRCLE, col)
 
 
 func ring(p: Vector2, r: float, col: Color, w: float) -> void:
-	c.draw_circle(p, r, col, false, w, true)
+	var size := r+w*0.5
+	var tile := clampi(roundi(w*15.5/size), 1, 9)
+	var src := Rect2((tile%4)*128+2, floorf(tile/4.0)*128+2, 124, 124)
+	c.draw_texture_rect_region(MASK, Rect2(p - Vector2.ONE*size, Vector2.ONE*size*2), src, col)
 
 
 func line(a: Vector2, b: Vector2, col: Color, w: float) -> void:
-	c.draw_line(a, b, col, w, true)
+	c.draw_line(a, b, col, w, a.x != b.x and a.y != b.y)
 	disc(a, w * 0.5, col)
 	disc(b, w * 0.5, col)
 
 
 func path(points: Array, col: Color, w: float) -> void:
-	c.draw_polyline(PackedVector2Array(points), col, w, true)
+	for j in range(1, points.size()):
+		c.draw_line(points[j-1], points[j], col, w, true)
 	for p in points:
 		disc(p, w * 0.5, col)
 
 
+func arc(center: Vector2, radius: float, start: float, end: float, segments: int, col: Color, w: float, _aa := true) -> void:
+	var count := mini(segments, ceili(4 + absf(end-start)*sqrt(radius)*1.12))
+	var colors := PackedColorArray([col])
+	var axis := Vector2.from_angle(start)
+	var near := radius-w*0.5
+	var far := radius+w*0.5
+	for j in range(1, count+1):
+		var next := Vector2.from_angle(lerpf(start, end, float(j)/count))
+		c.draw_primitive(PackedVector2Array([center+axis*near, center+axis*far, center+next*far, center+next*near]), colors, NO_UV)
+		axis = next
+
+
 func poly(points: Array, col: Color) -> void:
-	c.draw_colored_polygon(PackedVector2Array(points), col)
+	var colors := PackedColorArray([col])
+	if points.size() == 3:
+		c.draw_primitive(PackedVector2Array(points), colors, NO_UV)
+		return
+	var indices := Geometry2D.triangulate_polygon(PackedVector2Array(points))
+	for j in range(0, indices.size(), 3):
+		c.draw_primitive(PackedVector2Array([points[indices[j]], points[indices[j+1]], points[indices[j+2]]]), colors, NO_UV)
+
+
+func scaled(fs: int) -> int:
+	# Keep the masthead fixed. Text in controls is then fitted to its actual slot.
+	return fs if fs >= 80 else roundi(fs * TEXT_SCALE[text_size])
+
+
+func _width(s: String, weight: int, fs: int) -> float:
+	var bucket: Dictionary = _metrics[weight]
+	var key := str(fs) + "_" + s
+	if not bucket.has(key):
+		if bucket.size() >= 2048:
+			bucket.clear()
+		bucket[key] = _fonts[weight].get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	return bucket[key]
 
 
 func label(s: String, p: Vector2, fs: int, color := NAVY, weight := 850, max_width := 680.0, align := 0) -> void:
+	_text(s, p, scaled(fs), color, weight, max_width, align)
+
+
+func _text(s: String, p: Vector2, fs: int, color: Color, weight: int, max_width: float, align: int) -> void:
 	var face: Font = _fonts[weight]
-	var length := face.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	if length > max_width:
-		fs = maxi(10, int(fs * max_width / length))
-		length = face.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var length := _width(s, weight, fs)
+	while length > max_width and fs > 10:
+		fs = maxi(10, mini(fs-1, int(fs*max_width/length)))
+		length = _width(s, weight, fs)
+	if high_contrast:
+		if color in [NAVY, MUTED, BLUE]:
+			color = DARK
+		elif color == TEAL:
+			color = FOREST
+		elif color in [CORAL, RUST, DANGER]:
+			color = BRICK
 	var baseline := p + Vector2((align - 1) * length / 2.0, (face.get_ascent(fs) - face.get_descent(fs)) / 2.0)
 	c.draw_string(face, baseline.round(), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
 
 
 func paragraph(s: String, area: Rect2, fs := 28, color := NAVY, align := 1, weight := 700) -> void:
-	var face: Font = _fonts[weight]
+	fs = scaled(fs)
 	var rows: Array[String] = []
 	while true:
 		rows.clear()
 		var row := ""
 		for word in s.split(" ", false):
 			var next := word if row.is_empty() else row + " " + word
-			if not row.is_empty() and face.get_string_size(next, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > area.size.x:
+			if not row.is_empty() and _width(next, weight, fs) > area.size.x:
 				rows.append(row)
 				row = word
 			else:
 				row = next
 		rows.append(row)
-		if rows.size() * fs * 1.2 <= area.size.y or fs <= 19:
+		if rows.size() * fs * 1.16 <= area.size.y or fs <= 19:
 			break
 		fs -= 1
-	var pos := area.get_center() - Vector2(align * area.size.x / 2, (rows.size() - 1) * fs * 0.6)
+	var pos := area.get_center() - Vector2(align * area.size.x / 2, (rows.size()-1)*fs*0.58)
 	for row in rows:
-		label(row, pos, fs, color, weight, area.size.x, align)
-		pos.y += fs * 1.2
+		_text(row, pos, fs, color, weight, area.size.x, align)
+		pos.y += fs * 1.16
+
+
+func panel(r: Rect2, color := WHITE, radius := 30, accent := Color.TRANSPARENT) -> void:
+	box(Rect2(r.position+Vector2(0,6), r.size), Color("#74381521"), radius)
+	var edge := DARK if high_contrast else accent
+	box(r, color, radius, edge, 3 if edge.a else 0)
+
+
+func focus_ring(id: String) -> void:
+	if hits.has(id):
+		var r: Rect2 = hits[id]
+		box(r.grow(-2), Color.TRANSPARENT, 22, WHITE, 8)
+		box(r.grow(-2), Color.TRANSPARENT, 22, DARK, 5)
+		box(r.grow(-7), Color.TRANSPARENT, 18, HONEY, 3)
 
 
 func zone(id: String, r: Rect2) -> void:
@@ -119,6 +233,17 @@ func hit(p: Vector2) -> String:
 
 
 func button(id: String, r: Rect2, s: String, glyph := "", bg := WHITE, fg := NAVY, fs := 34, enabled := true, chevron := false) -> void:
+	if high_contrast:
+		if bg == CORAL:
+			bg = BRICK
+		elif bg in [NAVY, BLUE]:
+			bg = DARK
+		elif bg == TEAL:
+			bg = FOREST
+		if fg == NAVY:
+			fg = DARK
+	elif bg == CORAL:
+		bg = Color("#e75239")
 	var shadow := SAND if bg == WHITE else bg.darkened(0.22)
 	if enabled:
 		zone(id, r.grow(4))
@@ -127,17 +252,18 @@ func button(id: String, r: Rect2, s: String, glyph := "", bg := WHITE, fg := NAV
 		elif hover == id:
 			bg = bg.lightened(0.075)
 	else:
-		fg = Color("#897f72")
+		fg = MUTED if high_contrast else Color("#7b7061")
 		bg = Color("#f0e6d3")
 		shadow = SAND
 	var radius := minf(32, r.size.y * 0.33)
 	box(Rect2(r.position + Vector2(0, 7 if down != id else 2), r.size), shadow, radius)
-	box(r, bg, radius, Color("#eadcc6") if bg == WHITE else Color.TRANSPARENT, 2 if bg == WHITE else 0)
+	box(r, bg, radius, DARK if high_contrast else Color("#e3cfb2"), 3 if high_contrast else (2 if bg == WHITE else 0))
+	if enabled and bg not in [WHITE, DARK] and r.size.x >= 160:
+		box(Rect2(r.position.x + radius, r.position.y+3, r.size.x-radius*2, 3), Color("#ffffff38"), 1.5)
 	var center := r.get_center()
 	var gap := 0.0
 	if not glyph.is_empty():
-		var face: Font = _fonts[1000]
-		var length := minf(face.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, r.size.x - 100)
+		var length := minf(_width(s, 1000, scaled(fs)), r.size.x - 100)
 		gap = 30 if not s.is_empty() else 0
 		var dx := -(length + 17) / 2.0 if not s.is_empty() else 0.0
 		if chevron:
@@ -148,10 +274,13 @@ func button(id: String, r: Rect2, s: String, glyph := "", bg := WHITE, fg := NAV
 			label(s, Vector2(r.position.x + 105, center.y), fs, fg, 850, r.size.x - 177, 1)
 			icon("next", Vector2(r.end.x - 49, center.y), 29, MUTED)
 		else:
-			label(s, center + Vector2(gap, 0), fs, fg, 1000, r.size.x - gap * 2.0 - 36)
+			label(s, center + Vector2(gap, 0), fs, fg, 1000, r.size.x - gap * 2.0 - 40)
 
 
 func star(p: Vector2, r: float, col: Color, n := 5, inner := 0.55) -> void:
+	if n == 5 and is_equal_approx(inner, 0.55):
+		icon("star", p, r * 2, col)
+		return
 	var pts := []
 	for i in n * 2:
 		pts.append(p + Vector2.UP.rotated(i * PI / n) * r * (1.0 if i % 2 == 0 else inner))
@@ -169,17 +298,12 @@ func arrow(p: Vector2, direction: Vector2, length: float, color: Color, width: f
 func icon(name: String, p: Vector2, s: float, col: Color) -> void:
 	var w := s * 0.112
 	var r := s * 0.39
+	if name in GLYPHS:
+		var id: int = GLYPHS[name]
+		var tile := Rect2(512+(id%4)*128, floorf(id/4.0)*128, 128, 128)
+		c.draw_texture_rect_region(MASK, Rect2(p-Vector2.ONE*s*0.5, Vector2.ONE*s), tile, col)
+		return
 	match name:
-		"station":
-			path([p + Vector2(-0.47, -0.06)*s, p + Vector2(0, -0.43)*s, p + Vector2(0.47, -0.06)*s], col, w)
-			path([p + Vector2(-0.34, -0.12)*s, p + Vector2(-0.34, 0.39)*s, p + Vector2(0.34, 0.39)*s, p + Vector2(0.34, -0.12)*s], col, w)
-			line(p + Vector2(0, 0.1)*s, p + Vector2(0, 0.36)*s, col, w * 1.65)
-		"album":
-			for side in [-1, 1]:
-				var v := Vector2(side, 0) * s
-				var a := p - Vector2(0, s * 0.26)
-				var b := p + Vector2(0, s * 0.38)
-				path([a, a + v * 0.42 - Vector2(0, 0.1*s), b + v * 0.42 - Vector2(0, 0.1*s), b, a], col, w)
 		"stamp":
 			box(Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2), HONEY, 5)
 			for side in [-1, 1]:
@@ -188,50 +312,8 @@ func icon(name: String, p: Vector2, s: float, col: Color) -> void:
 					disc(p + Vector2(j * r * 0.4, side * r), w * 0.74, HONEY)
 			box(Rect2(p - Vector2.ONE * r * 0.82, Vector2.ONE * r * 1.64), CORAL, 4)
 			star(p, s * 0.28, WHITE)
-		"entry":
-			arrow(p, Vector2.DOWN, s * 0.77, col, s * 0.164)
-		"play":
-			var pts := [p + Vector2(-0.24, -0.36) * s, p + Vector2(0.35, 0) * s, p + Vector2(-0.24, 0.36) * s]
-			poly(pts, col)
-			path([pts[0], pts[1], pts[2], pts[0]], col, w * 1.3)
-		"grid":
-			for x in [-1, 1]:
-				for y in [-1, 1]:
-					box(Rect2(p + Vector2(x, y) * s * 0.248 - Vector2.ONE * s * 0.192, Vector2.ONE * s * 0.384), col, s * 0.091)
-		"settings":
-			ring(p, s * 0.297, col, s * 0.204)
-			for i in 8:
-				var d := Vector2.UP.rotated(i * PI / 4.0)
-				line(p + d * s * 0.35, p + d * s * 0.423, col, s * 0.166)
-		"back", "next":
-			var d := -1 if name == "back" else 1
-			path([p + Vector2(-0.16 * d, -0.34) * s, p + Vector2(0.18 * d, 0) * s, p + Vector2(-0.16 * d, 0.34) * s], col, w * 1.3)
-		"left", "right", "restart":
-			var d := 1 if name == "right" else -1
-			var a := -0.35 if d == 1 else PI + 0.35
-			c.draw_arc(p, r, a - d * 4.97, a, 44, col, w, true)
-			var tip := p + Vector2.from_angle(a) * r
-			path([tip + Vector2(-0.24 * d, -0.07) * s, tip, tip + Vector2(0.095 * d, -0.22) * s], col, w)
-		"undo":
-			path([p + Vector2(-0.16, -0.41) * s, p + Vector2(-0.41, -0.17) * s, p + Vector2(-0.16, 0.06) * s], col, w)
-			line(p + Vector2(-0.4, -0.17) * s, p + Vector2(0.13, -0.17) * s, col, w)
-			c.draw_arc(p + Vector2(0.13, 0.10) * s, s * 0.27, -PI / 2, PI / 2, 32, col, w, true)
-			line(p + Vector2(0.13, 0.37) * s, p + Vector2(-0.05, 0.37) * s, col, w)
-		"check":
-			path([p + Vector2(-0.37, -0.01) * s, p + Vector2(-0.095, 0.26) * s, p + Vector2(0.385, -0.27) * s], col, w * 1.35)
-		"lock":
-			c.draw_arc(p - Vector2(0, s * 0.096), s * 0.234, -PI, 0, 32, col, w, true)
-			box(Rect2(p - Vector2(0.36, 0.12) * s, Vector2(0.72, 0.54) * s), col, s * 0.1)
-		"close", "blocked":
-			for sign_x in [-1, 1]:
-				line(p + Vector2(sign_x, -1) * s * 0.29, p + Vector2(-sign_x, 1) * s * 0.29, col, w * 1.4)
-		"star":
-			star(p, s * 0.51, col)
 		"target":
 			box(Rect2(p - Vector2.ONE * s * 0.425, Vector2.ONE * s * 0.85), MINT, s * 0.22, col, maxi(2, roundi(w)))
-		"tip":
-			ring(p - Vector2(0, 0.105 * s), s * 0.294, col, w)
-			line(p + Vector2(-0.12, 0.39) * s, p + Vector2(0.12, 0.39) * s, col, w)
 		"joint":
 			disc(p, s * 0.48, NAVY)
 			disc(p, s * 0.38, HONEY)

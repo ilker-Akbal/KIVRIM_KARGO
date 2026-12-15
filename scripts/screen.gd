@@ -27,6 +27,8 @@ var game: Game
 var selected := -1
 var suggestion := {}
 var _time := 0.0
+var _idle_redraw := 0.0
+var focus_key := ""
 var _save_error := 0.0
 var first_delivery := false
 var new_card := false
@@ -40,14 +42,17 @@ func _ready() -> void:
 	profile = Profile.new(profile_path)
 	profile.load_data()
 	add_child(sound)
-	_sync_preferences()
 	ink = Ink.new(self)
+	_sync_preferences()
 	menus = Menus.new(ink, words, profile)
 	play_view = PlayView.new(ink, words)
 
 
 func _sync_preferences() -> void:
+	sound.set_volumes(profile.master_volume, profile.effects_volume)
 	sound.enabled = profile.sound
+	ink.text_size = profile.text_size
+	ink.high_contrast = profile.high_contrast
 	motion.enabled = profile.animations
 	words.language = profile.language
 
@@ -55,13 +60,33 @@ func _sync_preferences() -> void:
 func _process(delta: float) -> void:
 	if _save_error > 0:
 		_save_error = maxf(0, _save_error - delta)
-		queue_redraw()
+		if _save_error == 0:
+			queue_redraw()
 	if page == "play" and (motion.busy() or not motion.invalid.is_empty()):
-		if motion.tick(delta):
+		var was := motion.elapsed
+		var rejected := not motion.invalid.is_empty()
+		var finished := motion.tick(delta)
+		if not rejected and profile.animations:
+			if was < Motion.TURN_AT and motion.elapsed >= Motion.TURN_AT:
+				sound.play("turn")
+			if was < Motion.LAND_AT and motion.elapsed >= Motion.LAND_AT:
+				sound.play("land")
+		if finished:
 			_result(false)
-		queue_redraw()
+		if (not rejected and profile.animations) or (rejected and (motion.invalid.is_empty() or (profile.animations and was <= Motion.NUDGE))):
+			queue_redraw()
 	elif page == "win" and reward_time < Menus.REVEAL:
+		var before := reward_time
 		reward_time = minf(Menus.REVEAL, reward_time + delta)
+		if before < 0.09 and reward_time >= 0.09:
+			sound.play("stamp")
+		if new_card and before < 0.25 and reward_time >= 0.25:
+			sound.play("route")
+		if new_card and before < 0.48 and reward_time >= 0.48:
+			sound.play("card")
+		queue_redraw()
+	if page == "album" and menus.flip < 1.0:
+		menus.flip = minf(1, menus.flip + delta / 0.155)
 		queue_redraw()
 	if upgrade_time < UPGRADE_DURATION:
 		upgrade_time = minf(UPGRADE_DURATION, upgrade_time + delta)
@@ -69,7 +94,10 @@ func _process(delta: float) -> void:
 			queue_redraw()
 	if profile.animations and (page == "home" or (page == "play" and selected < 0 and game.level.id == 1)):
 		_time += delta
-		queue_redraw()
+		# Subtle idle motion can rest between frames. Never throttle a turn.
+		if _time >= _idle_redraw:
+			_idle_redraw = _time + 1.0/24.0
+			queue_redraw()
 
 
 func _draw() -> void:
@@ -94,6 +122,13 @@ func _draw() -> void:
 			play_view.render(size.y, game, selected, motion, t, suggestion)
 			if page == "win":
 				menus.win(game.level.id, game.moves, reward_time, first_delivery, new_card)
+	if not focus_key.is_empty():
+		if focus_key in ink.hits:
+			ink.focus_ring(focus_key)
+		elif page == "play" and focus_key.begins_with("joint_") and not motion.busy():
+			var center := play_view.board.joint_centers[int(focus_key.trim_prefix("joint_"))]
+			ink.ring(center, 37, Ink.DARK, 6)
+			ink.ring(center, 32, Ink.HONEY, 4)
 	if _save_error > 0:
 		ink.box(Rect2(62, 139, 596, 86), Ink.DANGER, 20)
 		ink.label(words.t("save_error"), Vector2(360, 182), 27, Ink.WHITE, 850, 576)
@@ -110,16 +145,17 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		if event.pressed and not event.echo:
-			_key(event.keycode)
+			_key(event.keycode, event.shift_pressed)
 		return
 	if not (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventMouseMotion or event is InputEventScreenDrag):
 		return
 	var p: Vector2 = get_global_transform_with_canvas().affine_inverse() * event.position
 	var hit := _hit(p)
 	if event is InputEventMouseMotion or event is InputEventScreenDrag:
+		var was_dragged := pointer.dragged
 		pointer.track(event, p)
 		if event is InputEventScreenDrag:
-			if pointer.dragged:
+			if pointer.dragged and not was_dragged:
 				queue_redraw()
 			return
 		if ink.hover != hit:
@@ -127,6 +163,7 @@ func _input(event: InputEvent) -> void:
 			Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hit else Input.CURSOR_ARROW)
 			queue_redraw()
 		return
+	focus_key = ""
 	var action := pointer.handle(event, hit, p)
 	if action.begins_with("swipe_"):
 		action = action.trim_prefix("swipe_") + "_" + page
@@ -153,9 +190,41 @@ func _hit(p: Vector2) -> String:
 	return "blank" if play_view.board.field.has_point(p) else ""
 
 
-func _key(key: Key) -> void:
+func _focus_step(backward: bool) -> void:
+	var keys := ink.hits.keys()
+	if page == "play":
+		if motion.delivering:
+			keys = ["skip"]
+		elif not motion.busy() and "joint_0" not in keys:
+			for j in game.cells.size()-1:
+				keys.insert(mini(2+j, keys.size()), "joint_%d" % j)
+	if keys.is_empty():
+		return
+	var current := keys.find(focus_key)
+	if current < 0:
+		focus_key = keys.back() if backward else keys.front()
+	else:
+		focus_key = keys[posmod(current + (-1 if backward else 1), keys.size())]
+
+
+func _key(key: Key, shifted := false) -> void:
 	if key == KEY_ESCAPE:
 		_back()
+	elif key in [KEY_TAB, KEY_UP, KEY_DOWN]:
+		_focus_step(shifted or key == KEY_UP)
+	elif key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		if page == "play" and motion.delivering:
+			_result(true)
+		elif page == "play" and motion.busy() and focus_key not in ["back", "undo", "restart"]:
+			return
+		elif focus_key in ink.hits or (page == "play" and focus_key.begins_with("joint_")):
+			_activate(focus_key)
+		else:
+			_focus_step(false)
+	elif page in ["album", "stations", "levels"] and key in [KEY_LEFT, KEY_RIGHT]:
+		var arrow := ("prev_" if key == KEY_LEFT else "next_") + page
+		if arrow in ink.hits:
+			_activate(arrow)
 	elif page == "play" and not motion.delivering:
 		match key:
 			KEY_LEFT, KEY_A: _turn(-1)
@@ -173,6 +242,7 @@ func _show(next: String) -> void:
 	pointer.cancel()
 	ink.hits.clear()
 	ink.hover = ""
+	focus_key = ""
 	page = next
 	queue_redraw()
 
@@ -220,6 +290,7 @@ func _activate(action: String) -> void:
 		return
 	if action.begins_with("card_") and page == "album":
 		menus.card = int(action.trim_prefix("card_"))
+		menus.flip = 0 if profile.animations else 1
 		sound.play("tap")
 		_show("album")
 		return
@@ -227,7 +298,11 @@ func _activate(action: String) -> void:
 		var target := action.split("_")
 		_upgrade(int(target[1]), int(target[2]))
 		return
-	if action not in ["undo", "blank", "sound"]:
+	if action in ["tr", "en", "sound", "animations", "contrast", "text_0", "text_1", "text_2",
+			"master_less", "master_more", "effects_less", "effects_more"]:
+		_preference(action)
+		return
+	if action not in ["undo", "blank"]:
 		sound.play("tap")
 	match action:
 		"back", "back_ok", "home": _back()
@@ -236,6 +311,7 @@ func _activate(action: String) -> void:
 			_start(profile.unlocked)
 		"routes": _show("routes")
 		"album":
+			menus.flip = 1
 			menus.card = maxi(1, floori(profile.earned / float(Menus.PAGE_SIZE)))
 			_show("album")
 		"stations":
@@ -244,6 +320,7 @@ func _activate(action: String) -> void:
 				menus.station += 1
 			_show("stations")
 		"prev_album", "next_album":
+			menus.flip = 0 if profile.animations else 1
 			menus.card += 1 if action == "next_album" else -1
 			_show("album")
 		"prev_stations", "next_stations", "next_station":
@@ -268,18 +345,6 @@ func _activate(action: String) -> void:
 			_show("licenses")
 		"prev_license": menus.license_page -= 1
 		"next_license": menus.license_page += 1
-		"tr", "en", "sound", "animations":
-			if action == "sound":
-				profile.sound = not profile.sound
-			elif action == "animations":
-				profile.animations = not profile.animations
-			else:
-				profile.language = action
-			_sync_preferences()
-			if action == "sound":
-				sound.play("tap")
-			if not profile.save():
-				_save_error = 3.0
 		"blank":
 			selected = -1
 			suggestion = {}
@@ -292,6 +357,25 @@ func _activate(action: String) -> void:
 			if game.undo():
 				sound.play("undo")
 				_reset_view()
+
+
+func _preference(action: String) -> void:
+	var step := 10 if action.ends_with("_more") else -10
+	match action:
+		"tr", "en": profile.language = action
+		"sound": profile.sound = not profile.sound
+		"animations": profile.animations = not profile.animations
+		"contrast": profile.high_contrast = not profile.high_contrast
+		"text_0", "text_1", "text_2": profile.text_size = int(action.right(1))
+		"master_less", "master_more":
+			profile.master_volume = clampi(profile.master_volume + step, 0, 100)
+		"effects_less", "effects_more":
+			profile.effects_volume = clampi(profile.effects_volume + step, 0, 100)
+	_sync_preferences()
+	sound.play("tap")
+	if not profile.save():
+		_save_error = 3.0
+	queue_redraw()
 
 
 func _start(id: int) -> void:
@@ -332,7 +416,7 @@ func _turn(dir: int) -> void:
 		sound.play("invalid")
 		return
 	motion.begin(before, selected, dir, game.won)
-	sound.play("turn")
+	sound.play("lift" if profile.animations else "land")
 	if game.won:
 		# Persist before the lid starts closing. The result screen never grants rewards.
 		var id: int = game.level.id
@@ -349,6 +433,8 @@ func _result(skipped: bool) -> void:
 	motion.clear()
 	reward_time = 0 if profile.animations and first_delivery and not skipped else Menus.REVEAL
 	sound.play("win")
+	if first_delivery and reward_time >= Menus.REVEAL:
+		sound.play("card" if new_card else "stamp")
 	_show("win")
 
 
@@ -359,7 +445,7 @@ func _upgrade(station: int, stage: int) -> void:
 		return
 	if profile.upgrade(station, stage):
 		upgrade_time = 0
-		sound.play("win")
+		sound.play("upgrade")
 		_show("stations")
 	else:
 		_save_error = 3

@@ -16,6 +16,7 @@ var profile: Profile
 var h: float
 var route := 1
 var card := 1
+var flip := 1.0
 var station := 1
 var license_page := 0
 var _license_lines := PackedStringArray()
@@ -51,8 +52,8 @@ func home(time: float) -> void:
 
 
 func progress(y: float) -> void:
-	i.label(words.t("progress") % [profile.earned, Profile.LEVEL_COUNT], Vector2(297, y - 15), 28, Ink.MUTED)
-	i.icon("stamp", Vector2(482, y - 16), 35, Ink.NAVY)
+	i.label(words.t("progress") % [profile.earned, Profile.LEVEL_COUNT], Vector2(279, y - 15), 28, Ink.MUTED, 850, 323)
+	i.icon("stamp", Vector2(480, y - 16), 35, Ink.NAVY)
 	i.label(str(profile.balance), Vector2(511, y - 15), 28, Ink.NAVY, 1000, 95, 1)
 	for j in PAGE_COUNT:
 		var track := Rect2(111 + 42*j, y + 14, 36, 12)
@@ -63,7 +64,12 @@ func progress(y: float) -> void:
 
 func header(title: String) -> void:
 	i.button("back", Rect2(36, 33, 88, 84), "", "back")
-	i.label(title, Vector2(360, 76), 49, Ink.NAVY, 1000, 446)
+	i.label(title, Vector2(360, 74), Ink.TITLE, Ink.NAVY, 1000, 440)
+	for side in [-1, 1]:
+		for j in 4:
+			var a := Vector2(360+side*(24+20*j),122)
+			i.line(a, a+Vector2(side*9,0), Ink.SAND, 3)
+	i.star(Vector2(360,122), 10, Ink.RUST, 4, 0.42)
 
 
 func routes() -> void:
@@ -89,13 +95,18 @@ func _route_tile(id: int, r: Rect2) -> void:
 		i.zone(key, r.grow(3))
 		r.position.y += 4 if i.down == key else (-2 if i.hover == key else 0)
 	i.box(Rect2(r.position + Vector2(0, 5), r.size), Ink.RUST if current else Ink.SAND, 22)
-	i.box(r, Ink.WHITE if opened else Color("#f1e6d3"), 22, Ink.CORAL if current else Color.TRANSPARENT, 4)
+	var outline := Ink.DARK if i.high_contrast else (Ink.CORAL if current else Color.TRANSPARENT)
+	i.box(r, Ink.WHITE if opened else Color("#f1e6d3"), 22, outline, 5 if current else 2)
 	var center := r.get_center()
 	var p := Vector2(r.position.x, center.y)
-	i.label("%02d" % id, p + Vector2(41, -30), 25, tint, 1000)
-	i.label(words.t(key), p + Vector2(183, -30), 29, Ink.NAVY if opened else tint, 1000, 236)
+	i.label("%02d" % id, p + Vector2(35, -30), 25, tint, 1000, 44)
+	i.label(words.t(key), p + Vector2(184, -30), 29, Ink.NAVY if opened else tint, 1000, 230)
 	prints.draw(id, p + Vector2(20, 0), 0.23, not opened)
-	i.label("%d / 9" % profile.route_progress(id), p + Vector2(193, 26), 27, tint, 1000)
+	var next_locked := not opened and profile.route_unlocked(id-1)
+	if next_locked:
+		i.label(words.t("upcoming"), p + Vector2(193, 13), 22, Ink.NAVY, 1000, 105)
+	var row := 41 if next_locked else 26
+	i.label("%d / 9" % profile.route_progress(id), p + Vector2(193, row), 23 if next_locked else 27, tint, 1000, 97)
 	i.disc(p + Vector2(273, 26), 23, tint if opened else Ink.SAND)
 	i.icon("check" if done else ("play" if opened else "lock"), p + Vector2(273, 26), 26,
 		Ink.WHITE if opened else Ink.MUTED)
@@ -109,7 +120,7 @@ func levels() -> void:
 	var top := 356 + d * 0.22
 	var bottom := h - 264 - d * 0.12
 	var height := (bottom - top - 40) / 3.0
-	i.box(Rect2(42, 151, 636, top-193), Ink.WHITE, 28)
+	i.panel(Rect2(42, 151, 636, top-193), Ink.WHITE, 28)
 	var center := (top + 109) / 2
 	prints.draw(route, Vector2(62, center - 60), 0.5, not profile.route_unlocked(route))
 	i.label(words.t("route_%d" % route), Vector2(485, center - 29), 39, Ink.NAVY, 1000, 340)
@@ -146,7 +157,11 @@ func _level_tile(id: int, r: Rect2) -> void:
 			r.position.y -= 2
 	var depth := 2 if key == i.down else 7
 	i.box(Rect2(r.position + Vector2(0, depth), r.size), Ink.SAND if locked or done else Ink.RUST, 26)
-	i.box(r, bg, 26, Color("#e6d7c0") if locked else Color.TRANSPARENT, 2)
+	if i.high_contrast:
+		fg = Ink.DARK if locked or done else Ink.WHITE
+		if not locked and not done:
+			bg = Ink.BRICK
+	i.box(r, bg, 26, Ink.DARK if i.high_contrast else (Color("#e6d7c0") if locked else Ink.SAND), 3 if i.high_contrast else 2)
 	var center := r.get_center()
 	var scale := minf(1.18, r.size.y / 106)
 	i.label("%03d" % id, center - Vector2(0, 18 * scale), roundi(45 * scale), fg, 1000)
@@ -160,35 +175,66 @@ func _level_tile(id: int, r: Rect2) -> void:
 
 func settings() -> void:
 	header(words.t("settings"))
-	var top := 214 + 0.25 * (h - 1240)
-	i.label(words.t("language"), Vector2(68, top), 34, Ink.NAVY, 1000, 500, 1)
+	var d := h - 1240
+	var top := 149 + 0.115*d
+	var step := 109.0 + 0.079*d
 	for j in 2:
 		var code := "tr" if j == 0 else "en"
-		var active := code == profile.language
-		i.button(code, Rect2(56 + j * 314, top + 49, 294, 98), "Türkçe" if j == 0 else "English",
-				"", Ink.TEAL if active else Ink.WHITE, Ink.WHITE if active else Ink.NAVY)
-	for j in 2:
-		var key := "sound" if j == 0 else "animations"
-		var enabled := profile.sound if j == 0 else profile.animations
-		var y := top + 252 + j * 140
-		var r := Rect2(55, y - 59, 610, 118)
-		i.box(r, Ink.WHITE, 30)
-		i.zone(key, r)
-		i.label(words.t(key), Vector2(83, y), 32, Ink.NAVY, 850, 292, 1)
-		i.label(words.t("on" if enabled else "off"), Vector2(458, y), 25, Ink.MUTED)
-		i.box(Rect2(527, y - 31, 110, 62), Ink.TEAL if enabled else Color("#ada597"), 32)
-		i.disc(Vector2(606 if enabled else 558, y), 24, Ink.WHITE)
-	i.button("help", Rect2(55, top + 515, 610, 102), words.t("help"), "help", Ink.NAVY, Ink.WHITE)
-	i.button("licenses", Rect2(55, top + 650, 610, 93), words.t("credits"), "")
+		_choice(code, Rect2(47+j*320, top, 306, 87), "Türkçe" if j == 0 else "English", profile.language == code)
+	_toggle("sound", top+step, profile.sound)
+	_volume("master", top+step*2, profile.master_volume)
+	_volume("effects", top+step*3, profile.effects_volume)
+	_toggle("animations", top+step*4, profile.animations)
+	_toggle("contrast", top+step*5, profile.high_contrast)
+	i.label(words.t("text_scale"), Vector2(360, top+step*6+22), Ink.BODY, Ink.MUTED, 1000)
+	for j in 3:
+		var key := "text_%d" % j
+		var x: int = [47, 243, 425][j]
+		var width: int = [183, 169, 248][j]
+		_choice(key, Rect2(x, top+step*6+61, width, 88), words.t(key), profile.text_size==j)
+	var help_top := h-240-d*0.19
+	i.button("help", Rect2(47, help_top, 360, 94), words.t("help"), "help", Ink.NAVY, Ink.WHITE, 29)
+	i.button("licenses", Rect2(425, help_top, 248, 94), words.t("credits"), "", Ink.WHITE, Ink.NAVY, 28)
 	var version := str(ProjectSettings.get_setting("application/config/version"))
-	i.label("KIVRIM KARGO   /   " + version, Vector2(360, h - 76), 24, Ink.MUTED, 850)
+	i.label("KIVRIM KARGO   /   " + version, Vector2(360, h-72-d*0.07), 23, Ink.MUTED, 850)
+
+
+func _choice(key: String, r: Rect2, text: String, active: bool) -> void:
+	i.button(key, r, "", "", Ink.TEAL if active else Ink.WHITE)
+	var fg := Ink.WHITE if active else Ink.NAVY
+	var center := r.get_center()
+	if active:
+		i.icon("check", Vector2(r.position.x+30, center.y), 26, fg)
+	i.label(text, center + Vector2(17 if active else 0, 0), 30, fg, 1000, r.size.x-(62 if active else 28))
+
+
+func _toggle(key: String, y: float, active: bool) -> void:
+	var r := Rect2(47,y,626,92)
+	i.zone(key, r.grow(3))
+	i.panel(r, Ink.PINK if i.down == key else Ink.WHITE, 25)
+	i.label(words.t(key), Vector2(76,y+46), 31, Ink.NAVY, 850, 347, 1)
+	i.label(words.t("on" if active else "off"), Vector2(478,y+46), 25, Ink.MUTED, 1000, 104)
+	var tint := Ink.FOREST if i.high_contrast else Ink.TEAL
+	i.box(Rect2(542,y+16,107,60), tint if active else Ink.MUTED, 30)
+	var p := Vector2(618 if active else 573, y+46)
+	i.disc(p, 23, Ink.WHITE)
+	i.icon("check" if active else "close", p, 25, tint if active else Ink.MUTED)
+
+
+func _volume(key: String, y: float, value: int) -> void:
+	i.label(words.t(key), Vector2(68,y+46), 31, Ink.NAVY, 850, 236, 1)
+	i.button(key+"_less", Rect2(324,y,91,87), "−", "", Ink.WHITE, Ink.NAVY, 39, value>0)
+	i.button(key+"_more", Rect2(581,y,91,87), "+", "", Ink.WHITE, Ink.NAVY, 39, value<100)
+	i.label("%d%%" % value, Vector2(499,y+33), 29, Ink.NAVY, 1000, 147)
+	i.box(Rect2(442,y+67,112,11), Ink.SAND, 5)
+	i.box(Rect2(442,y+67,1.12*value,11), Ink.FOREST if i.high_contrast else Ink.TEAL, 5)
 
 
 func help() -> void:
 	header(words.t("help"))
-	var icons := ["target", "joint", "tip", "blocked", "right", "star", "entry"]
-	var keys := ["goal", "joint_rule", "lift", "collision", "arrow", "socket", "entry_rule"]
-	var colors := [Ink.TEAL, Ink.NAVY, Ink.NAVY, Ink.DANGER, Ink.BLUE, Ink.RUST, Ink.TEAL]
+	var icons := ["target", "joint", "tip", "blocked", "left", "right", "star", "entry"]
+	var keys := ["goal", "joint_rule", "lift", "collision", "preview_rule", "arrow", "socket", "entry_rule"]
+	var colors := [Ink.TEAL, Ink.NAVY, Ink.NAVY, Ink.DANGER, Ink.BLUE, Ink.RUST, Ink.RUST, Ink.TEAL]
 	var dy := (h - 337) / icons.size()
 	for j in icons.size():
 		var y := 158 + (j + 0.5) * dy
@@ -210,14 +256,15 @@ func licenses() -> void:
 					_license_lines.append(row.left(cut))
 					row = row.substr(cut).strip_edges()
 				_license_lines.append(row)
-	var page_size := int((h - 330) / 26)
+	var height := i.scaled(26)
+	var page_size := int((h - 330) / height)
 	var pages := ceili(float(_license_lines.size()) / page_size)
 	license_page = clampi(license_page, 0, pages - 1)
 	for j in page_size:
 		var idx := license_page * page_size + j
 		if idx >= _license_lines.size():
 			break
-		i.label(_license_lines[idx], Vector2(41, 167 + j * 26), 20, Ink.NAVY, 700, 635, 1)
+		i.label(_license_lines[idx], Vector2(41, 167 + j * height), 20, Ink.NAVY, 700, 635, 1)
 	i.label(words.t("page") % [license_page + 1, pages], Vector2(360, h - 83), 30)
 	i.button("prev_license", Rect2(41, h - 132, 120, 94), "", "back", Ink.WHITE, Ink.NAVY, 30, license_page > 0)
 	i.button("next_license", Rect2(559, h - 132, 120, 94), "", "next", Ink.WHITE, Ink.NAVY, 30, license_page < pages - 1)
@@ -234,9 +281,11 @@ func album() -> void:
 	i.label(name, Vector2(360, top+70), 40, Ink.NAVY, 1000, 400)
 	var y := top + 137
 	_paper(y, 485)
-	prints.draw(card, Vector2(89, y+37), 1.13, not open)
-	i.label(name, Vector2(96, y+359), 41, Ink.NAVY, 1000, 397, 1)
-	i.label(words.t("progress") % [profile.route_progress(card), PAGE_SIZE], Vector2(97, y+418), 29, Ink.MUTED, 850, 370, 1)
+	var scale := 1.13 - 0.065*(1-smoothstep(0,1,flip))
+	prints.draw(card, Vector2(360, y+173) - Vector2(240,120)*scale, scale, not open)
+	i.c.draw_dashed_line(Vector2(95, y+328), Vector2(621,y+328), Ink.SAND, 3, 9)
+	i.label(name, Vector2(96, y+365), 39, Ink.NAVY, 1000, 349, 1)
+	i.label(words.t("progress") % [profile.route_progress(card), PAGE_SIZE], Vector2(97, y+423), 29, Ink.MUTED, 850, 349, 1)
 	_postmark(Vector2(558, y+386), 55, open)
 	i.label(words.t("done" if open else "locked_card"), Vector2(360, y+550), 32, Ink.TEAL if open else Ink.MUTED)
 	i.label(words.t("cards") % floori(profile.earned / 9.0), Vector2(360, h-322-d*0.23), 30, Ink.NAVY, 1000)
@@ -247,7 +296,9 @@ func album() -> void:
 		var key := "card_%d" % id
 		i.zone(key, rect.grow(3))
 		var selected := card == id or key == i.down
-		i.box(rect, Ink.CORAL if selected else (Ink.WHITE if done else Color("#efe3ce")), 20)
+		var selected_color := Ink.BRICK if i.high_contrast else Ink.RUST
+		i.box(rect, selected_color if selected else (Ink.WHITE if done else Color("#efe3ce")), 20,
+			Ink.DARK if i.high_contrast else Ink.SAND, 3 if i.high_contrast else 2)
 		var fg := Ink.WHITE if selected else (Ink.TEAL if done else Ink.MUTED)
 		i.label("%02d" % id, rect.get_center() - Vector2(0, 15), 31, fg, 1000)
 		i.icon("check" if done else "lock", rect.get_center() + Vector2(0, 21), 24, fg)
@@ -284,7 +335,7 @@ func stations(anim: float, guarded: bool) -> void:
 	i.label(words.t("station_%d" % station), Vector2(360, top+24), 39, Ink.NAVY, 1000, 391)
 	i.label(words.t("station_id") % [station, station*2-1, station*2], Vector2(360, top+76), 25, Ink.TEAL, 850, 390)
 	var y := top + 120 + d*0.12
-	i.box(Rect2(58, y, 604, 422), Ink.WHITE, 33)
+	i.panel(Rect2(58, y, 604, 422), Ink.WHITE, 33)
 	buildings.draw(station, stage, Vector2(80, y+22), 1.0, not open, anim)
 	for j in 3:
 		var p := Vector2(201+j*159, y+371)
@@ -298,10 +349,10 @@ func stations(anim: float, guarded: bool) -> void:
 	var bar := y + 481 + d*0.14
 	i.icon("stamp", Vector2(181, bar), 48, Ink.NAVY)
 	i.label(words.t("available"), Vector2(356, bar), 30, Ink.MUTED, 850, 257)
-	i.label(str(profile.balance), Vector2(543, bar), 39, Ink.NAVY, 1000)
+	i.label(str(profile.balance), Vector2(547, bar), 39, Ink.NAVY, 1000, 102)
 	var area := Rect2(55, bar+57+d*0.10, 610, 191)
 	var c := area.get_center()
-	i.box(area, Ink.WHITE, 30)
+	i.panel(area)
 	var button := Rect2(66, h-156-d*0.13, 588, 103)
 	if not open or full:
 		i.icon("check" if full else "lock", c - Vector2(0, 43), 52, Ink.TEAL if full else Ink.MUTED)
@@ -325,7 +376,8 @@ func win(id: int, moves: int, time: float, first: bool, prize: bool) -> void:
 	i.c.draw_rect(Rect2(-2048, -2048, 4816, h + 4096), Color("#112c48b8"))
 	var y := h / 2.0 - 482
 	i.box(Rect2(48, y + 10, 624, 998), Ink.NAVY, 54)
-	i.box(Rect2(48, y, 624, 998), Ink.PAPER, 54)
+	i.box(Rect2(48, y, 624, 998), Ink.PAPER, 54, Ink.NAVY if i.high_contrast else Ink.WHITE, 4)
+	i.c.draw_dashed_line(Vector2(96,y+538), Vector2(624,y+538), Ink.SAND, 3, 10)
 	var final := id == Profile.LEVEL_COUNT
 	var title := words.t("all_done") % Profile.LEVEL_COUNT if final else words.t("route_win" if prize else "done")
 	var line := floori((id-1) / 9.0) + 1
@@ -335,7 +387,7 @@ func win(id: int, moves: int, time: float, first: bool, prize: bool) -> void:
 	if first:
 		var row := y+213+10*(1-rise)
 		i.icon("stamp", Vector2(225, row), 53 * (1+0.35*sin(PI*rise)), Ink.NAVY)
-		i.label(words.t("stamp"), Vector2(400, row), 35, Ink.RUST, 1000, 284)
+		i.label(words.t("stamp"), Vector2(397, row), 35, Ink.RUST, 1000, 271)
 	else:
 		i.label(words.t("progress") % [profile.route_progress(line), PAGE_SIZE], Vector2(360, y+213), 30, Ink.MUTED)
 	if prize:

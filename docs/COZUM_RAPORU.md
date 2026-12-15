@@ -1,4 +1,4 @@
-# KIVRIM KARGO · v0.3.0 · Çözüm ve karar analizi
+# KIVRIM KARGO · v0.4.0 · Çözüm ve karar analizi
 
 Godot 4.7.2-stable (official) ile 108/108 bölüm doğrulandı. BFS toplam 21443 ayrı durum inceledi.
 Her bölümden bir en kısa çözüm seçildi ve bu çözümler gerçek oyun kodunda
@@ -7,15 +7,16 @@ erişilen tüm durumlarda 286208 yön ve eklem seçiminin önizlemesi, hamle son
 ve geri alma davranışı denetlendi. Dönüş ve yansımalar hesaba katıldığında
 aynı düzeni tekrarlayan bölüm bulunmadı.
 
-**İlk 54 bölüm korundu.** `18272c3` sürümündeki JSON dosyalarının satır sonları
-eşitlendikten sonra alınan özetleri, altı BFS ölçümü, örnek çözüm dizileri,
-tüm erişilebilir konumlar, geçerli hamleler ve kazanma durumları aynı kaldı.
-İlk 16 bölümün v0.1.0 ölçümleri de doğrulandı. Referans veriler
-[`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv) dosyasında.
+**108 bölümün tamamı korundu.** Her bölüm için v0.3.0 (`9cf73c0`) ile
+karşılaştırılan JSON özeti, altı BFS ölçümü, örnek çözüm, tüm erişilebilir
+konumlar, geçerli hamleler ve kazanma durumları aynı kaldı. JSON özetinde
+satır sonları eşitlendi. İlk 54 bölümün önceki sürümden gelen referansı
+[`levels_v2.tsv`](../tests/fixtures/levels_v2.tsv), kalan 54 bölümün referansı
+[`levels_v3.tsv`](../tests/fixtures/levels_v3.tsv) dosyasında.
 
 İpuçları başlangıçta, her geçerli ilk hamleden sonra ve örnek yolların
 devamında sınandı. Önerilen 1179 hamlenin her biri kalan en az hamle sayısını
-bir azalttı. İlk 54 bölümdeki 488 öneri önceki sürümle aynı.
+bir azalttı. Denenen her konumda önerilen eklem ve yön v0.3.0 ile aynı.
 
 ## Bölümlere göre çözümler
 
@@ -139,9 +140,9 @@ düzen sayısı ile hamle sınırı olmadan ulaşılan toplam düzen sayısı ay
 Çözücü hedefe ulaştığı dalda yeni hamle aramaz. Kazanılan durumlardan geriye doğru
 yapılan taramada geri alma ya da yeniden başlatma gerektiren çıkmaz bulunmadı.
 
-## 055–108 · Altı yeni rota
+## 055–108 · Son altı rota
 
-Yeni bölümlerde 14141 ayrı duruma erişildi ve 551 çözüm hamlesi oyun koduyla
+Bu rotalarda 14141 ayrı duruma erişildi ve 551 çözüm hamlesi oyun koduyla
 yeniden oynandı. **54/54** bölümde farklı bir eklemi çevirmek en kısa
 çözümü uzatıyor. Bu fark 54 bölümde ilk hamlede görülüyor.
 
@@ -163,12 +164,12 @@ toplam konum sayısını verir. Diğer sütunlar o özelliği taşıyan bölüm 
 | 11 · 091–099 | 9–12 | 2444 | 9 | 6 | 9 | 9 | 1 | 8 |
 | 12 · 100–108 | 10–14 | 2052 | 9 | 4 | 9 | 9 | 6 | 7 |
 
-**Yanıltıcı açılış.** 36 yeni bölümde bir ilk hamle, en kısa yolların tüm
+**Yanıltıcı açılış.** Bu rotalardaki 36 bölümde bir ilk hamle, en kısa yolların tüm
 başlangıçlarından daha çok paketi çerçeveye yerleştirdiği hâlde çözümü uzatıyor.
 090. bölümde 4↺ ile 7 paket içeride ve toplam 13 hamle gerekiyor. 3↺ ile 5 paket içeride kalıyor ve çözüm 11 hamle sürüyor. Bu durum 056, 059–060, 064, 066–070, 072–073, 075–080, 082–092, 094–095, 097–098, 100, 102, 105–106 numaralı bölümlerde görülüyor.
 
 **Zorunlu çıkış.** Çerçevedeki paket sayısını azaltan hamleleri dışarıda
-bıraktığımızda 54 yeni bölümde (055–108) hiçbir kazanma durumuna ulaşılamadı.
+bıraktığımızda 54 bölümde (055–108) hiçbir kazanma durumuna ulaşılamadı.
 Bu bölümlerde daha uzun yollar da geçici olarak dışarı açılmayı gerektiriyor.
 
 **108 · Son yıldız.** İlk hamlelerin toplam maliyeti 2↺→12, 6↺→14, 7↺→14, 7↻→12. Tablodaki 2↺ açılışına ek olarak 7↻ 6↻ 2↺ 4↻ 5↺ 2↺ 1↻ 7↺ 6↺ 7↺ 1↺ 2↻ dizisi de 12 hamlede kazanıyor. İki yol da oyun kodunda oynatıldı. Yön koşulu kaldırılırsa 7 hamle yeterli.

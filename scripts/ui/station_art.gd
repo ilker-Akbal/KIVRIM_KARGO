@@ -14,10 +14,16 @@ const WOOD := Color("#a76140")
 const LEAF := Color("#277763")
 const DARK := Ink.NAVY
 const SHADE := Color("#718795")
+const LIGHT := Color("#fff5cc83")
+const SHADOW := Color("#13284433")
+const CONTACT := Color("#13284455")
+const BRASS := Color("#bf783a")
+const GLASS := Color("#7dd4d6")
 
 var i: Ink
 var _origin: Vector2
 var _scale: float
+var _light := 0.0
 
 
 func _init(ink: Ink) -> void:
@@ -27,9 +33,12 @@ func _init(ink: Ink) -> void:
 func draw(station: int, stage: int, p: Vector2, scale: float, locked := false, progress := 1.0) -> void:
 	_origin = p
 	_scale = scale
+	_light = smoothstep(0.22, 0.85, progress) if stage == 3 and not locked else 0.0
 	i.c.draw_set_transform(p, 0, Vector2.ONE * scale)
 	_landscape(station, locked)
-	var trim := SHADE if locked else Color(TRIM[station - 1])
+	var trim := (DARK if i.high_contrast else SHADE) if locked else Color(TRIM[station - 1])
+	if not locked:
+		_foundation(station)
 	match station:
 		1: _market(trim, locked)
 		2: _pier(trim, locked)
@@ -40,7 +49,25 @@ func draw(station: int, stage: int, p: Vector2, scale: float, locked := false, p
 	if not locked:
 		_door(trim)
 		_improvements(stage, clampf(progress, 0, 1), trim)
+	i.c.draw_set_transform(p, 0, Vector2.ONE * scale)
+	i.box(Rect2(0, 0, 560, 300), Color.TRANSPARENT, 25,
+		DARK if i.high_contrast else SHADOW, 5 if i.high_contrast else 3)
 	i.c.draw_set_transform(Vector2.ZERO)
+
+
+func _foundation(station: int) -> void:
+	# Long ambient shadow, a dark contact line and individual paving stones.
+	i.box(Rect2(110, 241, 360, 24), SHADOW, 12)
+	i.box(Rect2(125, 241, 313, 12), CONTACT, 6)
+	if station != 2:
+		for j in 3:
+			var width := 42 + 11 * j
+			i.box(Rect2(277 - width, 256 + 14*j, width, 10), LIGHT, 4)
+			i.box(Rect2(283, 256 + 14*j, width, 10), LIGHT, 4)
+	# The last upgrade illuminates the pavement, even in the twilight scene.
+	if _light > 0:
+		for x in [54, 506]:
+			i.box(Rect2(x-42, 249, 84, 18), Color(SUN, 0.62 * _light), 9)
 
 
 func _landscape(station: int, locked: bool) -> void:
@@ -50,16 +77,19 @@ func _landscape(station: int, locked: bool) -> void:
 	if locked:
 		_hills(Color("#c1ced0"))
 	elif station == 6:
+		i.disc(Vector2(83, 56), 42, Color("#c0d9f92b"))
 		i.disc(Vector2(83, 56), 31, CREAM)
 		i.disc(Vector2(96, 46), 28, sky)
-		for k in 25:
+		for k in 16:
 			i.star(Vector2(21 + k * 151 % 513, 16 + k * 43 % 126), 3 + k % 5, SUN, 4, 0.27)
 		_hills(Color("#485a83"))
 		_hills(DARK, 35)
 	else:
 		var sun := Vector2(457, 53) if station != 3 else Vector2(83, 58)
+		i.disc(sun, 48, Color("#fff8ad32"))
 		i.disc(sun, 39, Color("#ffedb077"))
 		i.disc(sun, 31, SUN)
+		i.box(Rect2(sun + Vector2(-27, 14), Vector2(73, 6)), Color("#ffffff99"), 3)
 		var cloud_x := 404 if station == 3 else 43
 		i.disc(Vector2(cloud_x + 42, 45), 19, Ink.WHITE)
 		i.disc(Vector2(cloud_x + 19, 52), 13, Ink.WHITE)
@@ -89,10 +119,12 @@ func _landscape(station: int, locked: bool) -> void:
 		else:
 			i.poly([Vector2(252, 235), Vector2(308, 235), Vector2(361, 300), Vector2(199, 300)],
 				Color("#fff3c686") if station != 5 else Color("#cedfe4"))
-		for k in 9:
-			var a := Vector2(19 + k * 61, 266 + k * 17 % 24)
-			i.line(a, a + Vector2(14 + k * 7 % 15, 0), Color("#ffffff8c"), 5)
-	i.line(Vector2(119, 247), Vector2(441, 247), Color("#243b5235"), 17)
+		for x in [23, 78, 125, 164, 387, 436, 491, 520]:
+			var a := Vector2(x, 267 + x * 17 % 19)
+			i.box(Rect2(a, Vector2(14 + x * 7 % 15, 5)), LIGHT, 3)
+			i.disc(a + Vector2(-5, 3), 2, SHADOW)
+	else:
+		i.box(Rect2(117, 239, 326, 17), SHADOW, 8)
 
 
 func _hills(color: Color, shift := 0) -> void:
@@ -146,14 +178,19 @@ func _market(trim: Color, locked: bool) -> void:
 	i.disc(Vector2(280, 99), 61, trim)
 	if locked:
 		return
+	i.box(Rect2(128, 114, 304, 10), SHADOW, 2)
+	i.box(Rect2(128, 232, 304, 14), Color("#e6aa6b"), 5)
+	i.arc(Vector2(280, 99), 55, PI+0.17, 4.64, 16, LIGHT, 5, true)
 	i.disc(Vector2(280, 99), 50, CREAM)
 	i.box(Rect2(230, 96, 100, 66), CREAM, 2)
+	i.disc(Vector2(280, 83), 23, BRASS)
 	i.disc(Vector2(280, 81), 21, GOLD)
 	i.star(Vector2(280, 81), 15, trim)
 	for side in [-1, 1]:
 		var x: int = 280 + side * 99
-		i.line(Vector2(x - 53, 99), Vector2(x + 53, 99), Ink.CORAL, 5)
+		i.box(Rect2(x-57, 96, 108, 5), LIGHT, 3)
 		i.box(Rect2(x - 38, 127, 76, 106), Color("#edb884"), 38)
+		i.box(Rect2(x-9, 125, 18, 16), trim, 5)
 		_window(x, 143, 58, 78, true)
 		for k in 3:
 			i.box(Rect2(x - 40 + k * 29, 82, 21, 12), trim, 4)
@@ -166,7 +203,9 @@ func _pier(trim: Color, locked: bool) -> void:
 	i.line(Vector2(112, 113), Vector2(448, 113), trim, 13)
 	if locked:
 		return
+	i.poly([Vector2(280, 32), Vector2(450, 113), Vector2(280, 113)], SHADOW)
 	i.path([Vector2(158, 102), Vector2(280, 45), Vector2(402, 102)], Ink.MINT, 6)
+	i.box(Rect2(148, 119, 264, 10), SHADOW, 3)
 	for y in range(134, 247, 22):
 		i.line(Vector2(150, y), Vector2(410, y), Color("#c1e0df"), 4)
 	for x in [194, 366]:
@@ -177,9 +216,13 @@ func _pier(trim: Color, locked: bool) -> void:
 			var d := Vector2.from_angle(PI * (0.25 + j * 0.5))
 			i.line(port + d * 23, port + d * 31, CREAM, 8)
 		i.disc(port, 17, Color("#79cdd7"))
+		i.arc(port, 12, 0.1, 1.47, 10, Ink.BLUE, 4, true)
 		i.disc(port - Vector2(6, 6), 5, Ink.WHITE)
 	i.line(Vector2(131, 240), Vector2(429, 240), trim, 12)
-	i.ring(Vector2(280, 82), 12, CREAM, 6)
+	i.ring(Vector2(280, 65), 6, CREAM, 4)
+	i.line(Vector2(280, 72), Vector2(280, 100), CREAM, 5)
+	i.line(Vector2(269, 78), Vector2(291, 78), CREAM, 4)
+	i.path([Vector2(261, 88), Vector2(267, 96), Vector2(280, 101), Vector2(293, 96), Vector2(299, 88)], CREAM, 5)
 
 
 func _clock_tower(trim: Color, locked: bool) -> void:
@@ -191,10 +234,16 @@ func _clock_tower(trim: Color, locked: bool) -> void:
 	i.line(Vector2(215, 54), Vector2(345, 54), trim, 9)
 	if locked:
 		return
+	i.poly([Vector2(280, 13), Vector2(347, 54), Vector2(301, 54)], SHADOW)
+	i.box(Rect2(228, 58, 104, 8), SHADOW, 2)
+	for edge in [115, 335]:
+		i.box(Rect2(edge, 125, 110, 4), LIGHT, 2)
+		i.box(Rect2(edge+7, 144, 96, 7), SHADOW, 2)
 	i.disc(Vector2(280, 12), 7, GOLD)
 	for x in [175, 385]:
 		_window(x, 154, 47, 70, true)
 	var face := Vector2(280, 86)
+	i.disc(face, 33, GOLD)
 	i.disc(face, 29, DARK)
 	i.disc(face, 24, Ink.WHITE)
 	for j in 12:
@@ -209,10 +258,12 @@ func _orchard(trim: Color, locked: bool) -> void:
 		Vector2(398, 56), Vector2(444, 119)], trim)
 	if locked:
 		return
+	i.poly([Vector2(280, 24), Vector2(398, 56), Vector2(444, 119), Vector2(366, 119)], SHADOW)
 	i.path([Vector2(128, 116), Vector2(168, 64), Vector2(280, 34),
 		Vector2(392, 64), Vector2(432, 116)], CREAM, 7)
 	for x in range(148, 420, 22):
 		i.line(Vector2(x, 120), Vector2(x, 242), Color("#cb7846"), 4)
+	i.box(Rect2(140, 119, 280, 11), SHADOW, 2)
 	for x in [188, 372]:
 		i.box(Rect2(x - 33, 146, 66, 87), trim, 5, CREAM, 6)
 		for d in [-1, 1]:
@@ -221,6 +272,7 @@ func _orchard(trim: Color, locked: bool) -> void:
 	i.disc(Vector2(275, 84), 10, RED)
 	i.disc(Vector2(285, 84), 10, RED)
 	i.line(Vector2(280, 76), Vector2(286, 68), LEAF, 6)
+	i.disc(Vector2(272, 81), 3, Ink.WHITE)
 
 
 func _lodge(trim: Color, locked: bool) -> void:
@@ -231,6 +283,10 @@ func _lodge(trim: Color, locked: bool) -> void:
 	i.path([Vector2(103, 136), Vector2(280, 21), Vector2(457, 136)], SHADE if locked else Ink.WHITE, 19)
 	if locked:
 		return
+	i.poly([Vector2(280, 32), Vector2(438, 135), Vector2(361, 135)], SHADOW)
+	i.box(Rect2(154, 136, 252, 8), CONTACT, 2)
+	for x in [181, 210, 331, 381]:
+		i.box(Rect2(x, 128, 9, 18 + x%19), Ink.WHITE, 5)
 	for y in range(150, 245, 22):
 		i.line(Vector2(154, y), Vector2(406, y), Color("#874432"), 6)
 	for x in [190, 370]:
@@ -251,8 +307,13 @@ func _observatory(trim: Color, locked: bool) -> void:
 	i.line(Vector2(381, 17), Vector2(403, 61), SHADE if locked else RED, 13)
 	if locked:
 		return
+	i.box(Rect2(182, 131, 196, 9), SHADOW, 4)
+	i.line(Vector2(325, 73), Vector2(385, 42), LIGHT, 6)
 	i.line(Vector2(310, 83), Vector2(385, 43), GOLD, 18)
-	i.c.draw_arc(Vector2(280, 127), 86, PI + 0.2, 4.61, 17, Color("#9d93c6"), 7, true)
+	i.line(Vector2(317, 75), Vector2(373, 45), CREAM, 4)
+	i.line(Vector2(385, 21), Vector2(402, 55), LIGHT, 4)
+	i.star(Vector2(431, 27), 12, SUN, 4, 0.3)
+	i.arc(Vector2(280, 127), 86, PI + 0.2, 4.61, 17, Color("#9d93c6"), 7, true)
 	for x in [154, 206, 354, 406]:
 		i.box(Rect2(x - 16, 164, 32, 58), trim, 16)
 		i.star(Vector2(x, 192), 11, SUN, 4, 0.4)
@@ -260,22 +321,33 @@ func _observatory(trim: Color, locked: bool) -> void:
 
 func _window(x: int, y: int, width: int, height: int, arched: bool) -> void:
 	var r := Rect2(x - width * 0.5, y, width, height)
+	i.box(Rect2(r.position+Vector2(3, 5), r.size), SHADOW, width * 0.5 if arched else 6)
 	i.box(r, DARK, width * 0.5 if arched else 6)
-	i.box(r.grow(-6), GOLD, (width - 12) * 0.5 if arched else 3)
+	i.box(r.grow(-6), GOLD.lerp(SUN, _light), (width - 12) * 0.5 if arched else 3)
+	i.box(Rect2(x-width*0.25, y+14, width*0.5, height*0.22), LIGHT, 6)
 	i.line(Vector2(x, y + 4), Vector2(x, r.end.y - 4), DARK, 5)
 	i.line(Vector2(r.position.x + 5, r.get_center().y), Vector2(r.end.x - 5, r.get_center().y), DARK, 5)
 	i.line(Vector2(r.position.x - 4, r.end.y), Vector2(r.end.x + 4, r.end.y), DARK, 7)
 
 
 func _door(trim: Color) -> void:
+	i.box(Rect2(236, 150, 94, 99), CONTACT, 10)
 	i.box(Rect2(236, 149, 88, 98), DARK, 10)
 	i.box(Rect2(243, 157, 74, 85), trim, 6)
-	i.box(Rect2(253, 175, 54, 25), Ink.MINT, 5)
+	i.box(Rect2(246, 160, 4, 78), LIGHT, 2)
+	i.box(Rect2(253, 177, 54, 27), SHADOW, 5)
+	i.box(Rect2(253, 175, 54, 25), GLASS.lerp(SUN, _light), 5)
+	i.poly([Vector2(259, 175), Vector2(276, 175), Vector2(260, 200), Vector2(253, 200), Vector2(253, 185)], LIGHT)
 	i.line(Vector2(280, 175), Vector2(280, 200), trim, 5)
+	i.box(Rect2(260, 214, 28, 7), DARK, 4)
+	i.box(Rect2(260, 213, 28, 3), GOLD, 2)
+	i.disc(Vector2(304, 219), 7, SHADOW)
 	i.disc(Vector2(304, 216), 6, GOLD)
+	i.disc(Vector2(302, 214), 2.2, CREAM)
 	i.line(Vector2(228, 247), Vector2(332, 247), DARK, 10)
 	# A winged envelope above every entrance ties the six stations together.
 	i.box(Rect2(244, 114, 72, 34), DARK, 10)
+	i.box(Rect2(249, 117, 62, 4), Color("#8197ac"), 2)
 	i.box(Rect2(259, 119, 42, 24), CREAM, 4)
 	i.path([Vector2(261, 122), Vector2(280, 135), Vector2(299, 122)], RED, 4)
 	for d in [-1, 1]:
@@ -293,7 +365,7 @@ func _improvements(stage: int, progress: float, trim: Color) -> void:
 				_flowers(x)
 	if stage >= 2:
 		var second := progress if stage == 2 else 1.0
-		if _pop(Vector2(280, 149), second):
+		if _pop(Vector2(280, 149), second, 0, true):
 			_awning(trim)
 		if _pop(Vector2(404, 260), second, 0.18):
 			_parcels()
@@ -303,30 +375,52 @@ func _improvements(stage: int, progress: float, trim: Color) -> void:
 				_lantern(side)
 
 
-# Each prop grows from its own anchor with a small overshoot. Earlier stages
-# stay still, and progress zero draws exactly the previous stage.
-func _pop(pivot: Vector2, progress: float, delay := 0.0) -> bool:
+# New props settle on their own anchors. Fabric unrolls from the roof rail.
+# Existing props stay at their final size and do not replay the animation.
+static func reveal_scale(progress: float, delay := 0.0, fabric := false) -> Vector2:
 	if progress <= delay:
+		return Vector2.ZERO
+	if progress >= 1.0:
+		return Vector2.ONE
+	var t := (progress - delay) / (1.0 - delay)
+	var end := t - 1.0
+	var rise := 1.0 + end * end * (2.12 * end + 1.12)
+	var width := smoothstep(0.0, 0.34, t) if fabric else rise
+	var settle := sin(t * TAU) * sin(t * PI)
+	return Vector2(width * (1 - 0.032 * settle), rise * (1 + 0.047 * settle))
+
+
+func _pop(pivot: Vector2, progress: float, delay := 0.0, fabric := false) -> bool:
+	var factor := reveal_scale(progress, delay, fabric)
+	if factor == Vector2.ZERO:
 		return false
-	var t := (progress - 1.0) / (1.0 - delay)
-	var factor := 1.0 + t * t * (2.25 * t + 1.25)
-	i.c.draw_set_transform(_origin + pivot * _scale * (1 - factor), 0, Vector2.ONE * _scale * factor)
+	i.c.draw_set_transform(_origin + pivot * _scale * (Vector2.ONE - factor), 0, _scale * factor)
 	return true
 
 
 func _mailbox() -> void:
+	i.box(Rect2(75, 254, 77, 12), SHADOW, 6)
 	i.box(Rect2(99, 203, 16, 57), DARK, 5)
 	i.box(Rect2(80, 252, 54, 11), DARK, 5)
+	i.box(Rect2(102, 219, 4, 29), Color("#668697"), 2)
+	i.box(Rect2(79, 162, 66, 67), SHADOW, 22)
 	i.box(Rect2(74, 157, 66, 67), RED, 22, DARK, 5)
+	i.box(Rect2(87, 163, 41, 5), LIGHT, 3)
+	i.box(Rect2(83, 177, 48, 10), Color("#ff9d74"), 5)
 	i.box(Rect2(83, 175, 48, 9), DARK, 4)
 	i.box(Rect2(93, 192, 28, 17), CREAM, 4)
 	i.path([Vector2(96, 195), Vector2(107, 203), Vector2(118, 195)], RED, 3)
 	i.line(Vector2(136, 191), Vector2(136, 145), DARK, 6)
 	i.box(Rect2(133, 141, 25, 16), GOLD, 4)
+	i.box(Rect2(137, 143, 18, 4), SUN, 2)
 	i.disc(Vector2(136, 191), 6, GOLD)
+	i.disc(Vector2(136, 191), 2, BRASS)
 
 
 func _flowers(x: int) -> void:
+	i.box(Rect2(x-24, 254, 60, 11), SHADOW, 5)
+	for d in [-1, 1]:
+		i.poly([Vector2(x, 245), Vector2(x+25*d, 231), Vector2(x+28*d, 221), Vector2(x+9*d, 226)], LEAF)
 	for j in 3:
 		var p := Vector2(x + 15 * (j - 1), 231 - (j % 2) * 12)
 		i.line(p, Vector2(x, 250), LEAF, 7)
@@ -334,32 +428,45 @@ func _flowers(x: int) -> void:
 			i.disc(p + Vector2.from_angle(k * TAU / 5) * 6, 5, Ink.WHITE if j != 1 else Ink.CORAL)
 		i.disc(p, 5, GOLD)
 	i.box(Rect2(x - 22, 239, 44, 23), WOOD, 6)
+	for offset in [-12, 0, 12]:
+		i.box(Rect2(x + offset, 245, 3, 15), SHADOW, 1)
 	i.line(Vector2(x - 23, 241), Vector2(x + 23, 241), RED, 8)
+	i.box(Rect2(x - 20, 238, 38, 3), LIGHT, 2)
 
 
 func _awning(trim: Color) -> void:
-	i.box(Rect2(198, 160, 164, 21), Color("#182f4b40"), 9)
+	i.box(Rect2(201, 165, 164, 18), CONTACT, 9)
 	for k in 7:
 		var left := 220.5 + 17 * k
 		var edge := 199.5 + 23 * k
 		var col := trim if k % 2 == 0 else Ink.WHITE
 		i.poly([Vector2(left, 148), Vector2(left + 17, 148),
-			Vector2(edge + 23, 166), Vector2(edge, 166)], col)
-		i.box(Rect2(edge, 158, 23, 19), col.darkened(0.09), 10)
+			Vector2(edge + 23, 165), Vector2(edge, 165)], col.lightened(0.09))
+		i.box(Rect2(edge, 161, 23, 17), col.darkened(0.13), 8)
+		i.box(Rect2(edge+3, 162, 17, 3), LIGHT, 1)
+		if k % 2 == 0:
+			i.box(Rect2(edge+9, 169, 5, 3), GOLD, 2)
 	i.line(Vector2(219, 148), Vector2(341, 148), DARK, 6)
+	i.disc(Vector2(219, 148), 4, GOLD)
+	i.disc(Vector2(341, 148), 4, GOLD)
 
 
 func _parcels() -> void:
+	i.box(Rect2(348, 253, 117, 11), SHADOW, 6)
 	for x in [366, 444]:
 		i.box(Rect2(x - 7, 218, 14, 42), DARK, 4)
 	i.box(Rect2(346, 218, 118, 16), WOOD, 6)
+	i.box(Rect2(352, 230, 107, 5), SHADOW, 2)
 	i.line(Vector2(352, 219), Vector2(458, 219), CREAM, 5)
 	for k in 3:
 		var p: Vector2 = [Vector2(357, 187), Vector2(405, 187), Vector2(380, 156)][k]
 		var c: Color = [Ink.CORAL, Ink.BLUE, Color("#e6a055")][k]
 		i.box(Rect2(p, Vector2(45, 31)), c, 6, DARK, 3)
-		i.box(Rect2(p + Vector2(17, 2), Vector2(11, 12)), GOLD, 2)
-		i.line(p + Vector2(9, 22), p + Vector2(19, 22), Ink.WHITE, 4)
+		i.box(Rect2(p+Vector2(4, 4), Vector2(37, 3)), LIGHT, 2)
+		i.box(Rect2(p+Vector2(32, 4), Vector2(10, 24)), SHADOW, 3)
+		i.poly([p+Vector2(17, 2), p+Vector2(28, 2), p+Vector2(28, 15),
+			p+Vector2(22, 12), p+Vector2(17, 15)], GOLD)
+		i.box(Rect2(p+Vector2(8, 19), Vector2(13, 6)), Ink.WHITE, 2)
 
 
 func _lantern(side: int) -> void:
@@ -369,16 +476,23 @@ func _lantern(side: int) -> void:
 	for k in 5:
 		var next := Vector2(x - side * 26 * (k + 1), 111 + sin((k + 1) * PI / 5) * 21)
 		var mid := (start + next) * 0.5
-		i.poly([start.lerp(next, 0.08), start.lerp(next, 0.92), mid + Vector2(0, 23)],
+		var tip := mid + Vector2(2, 22 + k%2*3)
+		i.poly([start.lerp(next, 0.08), start.lerp(next, 0.92), tip],
 			[RED, CREAM, GOLD, Ink.TEAL, RED][k])
-		i.line(start, next, DARK, 4)
+		i.poly([mid, start.lerp(next, 0.92), tip], SHADOW)
+		i.c.draw_line(start, next, DARK, 4, true)
 		start = next
 	i.box(Rect2(x - 5, 107, 10, 149), DARK, 5)
+	i.box(Rect2(x - 3, 123, 3, 111), Color("#54758d"), 2)
+	i.box(Rect2(x - 9, 227, 18, 24), DARK, 4)
+	i.box(Rect2(x - 9, 227, 18, 5), GOLD, 2)
 	i.box(Rect2(x - 15, 245, 30, 14), DARK, 6)
-	i.disc(Vector2(x, 93), 39, Color("#ffea805e"))
-	i.disc(Vector2(x, 93), 30, Color("#fff29b9f"))
+	i.disc(Vector2(x, 93), 40, Color(GOLD, 0.29 * _light))
+	i.disc(Vector2(x, 93), 30, Color(SUN, 0.6 * _light))
 	i.box(Rect2(x - 17, 70, 34, 46), SUN, 8, DARK, 5)
 	i.poly([Vector2(x - 25, 74), Vector2(x, 51), Vector2(x + 25, 74)], DARK)
+	i.poly([Vector2(x - 18, 72), Vector2(x, 56), Vector2(x-4, 72)], Color("#517692"))
 	i.line(Vector2(x - 19, 74), Vector2(x + 19, 74), DARK, 5)
+	i.box(Rect2(x - 10, 115, 20, 5), GOLD, 2)
 	i.disc(Vector2(x, 51), 5, GOLD)
-	i.star(Vector2(x, 91), 12, Ink.WHITE, 4, 0.35)
+	i.star(Vector2(x, 93), 13, Color("#ffbd45").lerp(Ink.WHITE, _light), 4, 0.35)

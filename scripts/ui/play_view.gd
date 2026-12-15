@@ -29,8 +29,13 @@ func render(h: float, game: Game, selected: int, motion: Motion, time: float, su
 	i.button("back", Rect2(34, top, 88, 84), "", "back")
 	i.button("help", Rect2(598, top, 88, 84), "", "help")
 	var route := ceili(level.id / 9.0)
-	i.label(words.t("route") % route + "   ·   " + words.t("level") % level.id, Vector2(360, top + 11), 25, Ink.TEAL, 1000)
-	i.label(level["title_" + words.language], Vector2(360, top + 62), 43, Ink.NAVY, 1000, 450)
+	i.label(words.t("route") % route + "   ·   " + words.t("level") % level.id, Vector2(360, top + 11), Ink.SMALL, Ink.TEAL, 1000, 432)
+	i.label(level["title_" + words.language], Vector2(360, top + 64), 43, Ink.NAVY, 1000, 445)
+	# One short mark per stop in the active route.
+	for j in 9:
+		var active: bool = j == (level.id-1)%9
+		var tint := Ink.RUST if active else (Ink.TEAL if j < (level.id-1)%9 else Ink.SAND)
+		i.box(Rect2(249+j*25,top+106,21,9 if active else 6),tint,3)
 	var inside := 0
 	for cell in game.cells:
 		if cell in level.target:
@@ -68,6 +73,9 @@ func render(h: float, game: Game, selected: int, motion: Motion, time: float, su
 		if dir == recommended:
 			i.box(r.grow(9), Ink.HONEY, 39)
 		i.button(key, r, words.t(key), key, bg, Ink.WHITE, 34, ready)
+		if dir == recommended:
+			i.disc(r.position+Vector2(282,18), 21, Ink.HONEY)
+			i.icon("check", r.position+Vector2(282,18), 26, Ink.DARK)
 		if ready and motion.old.is_empty() and not game.preview(selected, dir).valid:
 			var p := r.position + Vector2(282, 18)
 			i.disc(p, 21, Ink.WHITE)
@@ -82,20 +90,24 @@ func _selection(y: float, game: Game, selected: int) -> void:
 	# Alternative targets make it possible to pick tightly clustered joints.
 	var count := game.cells.size() - 1
 	if count >= 5:
-		var stride := minf(94, 568.0 / count)
-		var x := 360.0 - (stride * count + 90) * 0.5
-		i.label(words.t("joints"), Vector2(x + 41, y), 25, Ink.MUTED, 850, 78)
+		var stride := minf(96, (644.0 if count == 7 else 558.0) / count)
+		var x := 360.0 - stride * count * 0.5 + (0 if count == 7 else 45)
+		if count < 7:
+			i.label(words.t("joints"), Vector2(x - 47, y), 25, Ink.MUTED, 850, 83)
 		for j in count:
-			var p := Vector2(x + 90 + stride * (j + 0.5), y)
+			var p := Vector2(x + stride * (j + 0.5), y)
 			var key := "joint_%d" % j
 			var active := selected == j
 			var col := Ink.NAVY if active else Ink.WHITE
 			var fg := Ink.WHITE if active else Ink.NAVY
 			if not game.won:
-				i.zone(key, Rect2(p - Vector2(stride / 2, 42), Vector2(stride, 84)))
-			i.disc(p, 35, Ink.HONEY if active or i.down == key else Ink.SAND)
+				i.zone(key, Rect2(p - Vector2(stride / 2, 46), Vector2(stride, 92)))
+			var rim := Ink.DARK if i.high_contrast else Ink.SAND
+			i.disc(p, 38 if active else 35, Ink.HONEY if active or i.down == key else rim)
 			i.disc(p, 30 if active else 32, col)
-			i.label(str(j + 1), p, 32, fg, 1000)
+			i.label(str(j + 1), p, 32, fg, 1000, 49)
+			if active:
+				i.poly([p+Vector2(-10,31),p+Vector2(10,31),p+Vector2(0,45)],Ink.NAVY)
 			var limit: int = game.level.limits.get(str(j), 0)
 			if limit != 0:
 				var badge := p + Vector2(22, -22)
@@ -140,8 +152,20 @@ func _tip(y: float, game: Game, motion: Motion, selected: int, suggestion: Dicti
 	elif level.id == 14:
 		var inside := game.cells.filter(func(cell): return cell in level.target).size()
 		tip_text = words.t("return" if inside <= 2 else "make_room")
+	elif level.id == 16:
+		tip_text = words.t("order" if game.moves == 0 else "compare")
+	elif level.id == 37 and not Rules.delivery_ok(level, game.cells):
+		tip_text = words.t("link")
+		icon = "entry"
+	elif level.id == 54:
+		tip_text = words.t("joint_picker") if selected < 0 else words.t("moving") % [selected+1, game.cells.size()-selected-1]
+	elif level.id == 90 and game.moves == 0:
+		tip_text = words.t("detour")
+	elif level.id == 108 and not Rules.delivery_ok(level, game.cells):
+		tip_text = words.t("last_link")
+		icon = "entry"
 	tip_rect = Rect2(35, y, 650, 101)
-	i.box(tip_rect, Ink.PINK if failed else Ink.WHITE, 26)
+	i.panel(tip_rect, Ink.PINK if failed else Ink.WHITE, 26, Ink.DANGER if failed else Ink.SAND)
 	var p := Vector2(84, y + 50)
 	i.disc(p, 30, accent)
 	if icon == "entry":

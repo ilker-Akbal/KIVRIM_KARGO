@@ -2,7 +2,7 @@ extends RefCounted
 ## Local settings and sequential campaign progress. No scene or autoload dependency.
 
 const Levels = preload("res://scripts/core/levels.gd")
-const VERSION := 3
+const VERSION := 4
 const OLD_CAPS := {1: 16, 2: 54}
 const LEVEL_COUNT := Levels.COUNT
 const MAX_BYTES := 16384
@@ -15,6 +15,10 @@ const EMPTY_STAGES := [0, 0, 0, 0, 0, 0]
 var language := "tr"
 var sound := true
 var animations := true
+var text_size := 0
+var high_contrast := false
+var master_volume := 100
+var effects_volume := 100
 var unlocked := 1
 var completed: Array[int] = []
 var best: Dictionary = {}
@@ -43,6 +47,10 @@ func load_data() -> void:
 	language = data.get("language", "tr")
 	sound = data.get("sound", true)
 	animations = data.get("animations", true)
+	text_size = data.get("text_size", 0)
+	high_contrast = data.get("high_contrast", false)
+	master_volume = data.get("master_volume", 100)
+	effects_volume = data.get("effects_volume", 100)
 	unlocked = data.get("unlocked", 1)
 	completed.assign(data.get("completed", []))
 	best = data.get("best", {})
@@ -101,6 +109,8 @@ func _save_with(pending: Array[int]) -> bool:
 		"version": VERSION, "language": language, "sound": sound,
 		"animations": animations, "unlocked": unlocked,
 		"completed": completed, "best": best, "stages": pending,
+		"text_size": text_size, "high_contrast": high_contrast,
+		"master_volume": master_volume, "effects_volume": effects_volume,
 	})
 	if data.is_empty():
 		return false
@@ -146,10 +156,12 @@ static func _read(path: String) -> Dictionary:
 	# Verify the old checksum and cap first. Pending and completed campaigns
 	# used the same final unlocked ID. Only winners gain the next level.
 	# Migrate in memory, leaving the file intact until the next explicit save.
-	if data.version < VERSION:
+	if data.version < 3:
 		data.unlocked = mini(LEVEL_COUNT, data.completed.size() + 1)
 		data.stages = EMPTY_STAGES
-		data.version = VERSION
+	# v1–v3 have no volume or accessibility fields. load_data assigns defaults
+	# only after validating the original format, retaining mute and animation.
+	data.version = VERSION
 	return data
 
 
@@ -196,7 +208,7 @@ static func _normalize(raw: Variant) -> Dictionary:
 		"animations": raw.animations, "unlocked": next,
 		"completed": wins, "best": scores,
 	}
-	if version == VERSION:
+	if version >= 3:
 		if raw.get("stages") is not Array or raw.stages.size() != STATION_COUNT:
 			return {}
 		var purchases: Array[int] = []
@@ -210,4 +222,13 @@ static func _normalize(raw: Variant) -> Dictionary:
 		if _cost(purchases) > count:
 			return {}
 		data.stages = purchases
+	if version == VERSION:
+		if not _integer(raw.get("text_size"), 0, 2) or raw.get("high_contrast") is not bool:
+			return {}
+		if not _integer(raw.get("master_volume"), 0, 100) or not _integer(raw.get("effects_volume"), 0, 100):
+			return {}
+		data.text_size = int(raw.text_size)
+		data.high_contrast = raw.high_contrast
+		data.master_volume = int(raw.master_volume)
+		data.effects_volume = int(raw.effects_volume)
 	return data

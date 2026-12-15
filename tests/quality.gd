@@ -482,9 +482,9 @@ func _risk(level: Dictionary, result: Dictionary, initial: String, d: Dictionary
 
 
 func report() -> String:
-	return """## 055–108 · Altı yeni rota
+	return """## 055–108 · Son altı rota
 
-Yeni bölümlerde %d ayrı duruma erişildi ve %d çözüm hamlesi oyun koduyla
+Bu rotalarda %d ayrı duruma erişildi ve %d çözüm hamlesi oyun koduyla
 yeniden oynandı. **%d/54** bölümde farklı bir eklemi çevirmek en kısa
 çözümü uzatıyor. Bu fark %d bölümde ilk hamlede görülüyor.
 
@@ -501,12 +501,12 @@ toplam konum sayısını verir. Diğer sütunlar o özelliği taşıyan bölüm 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 %s
 
-**Yanıltıcı açılış.** %d yeni bölümde bir ilk hamle, en kısa yolların tüm
+**Yanıltıcı açılış.** Bu rotalardaki %d bölümde bir ilk hamle, en kısa yolların tüm
 başlangıçlarından daha çok paketi çerçeveye yerleştirdiği hâlde çözümü uzatıyor.
 %s Bu durum %s numaralı bölümlerde görülüyor.
 
 **Zorunlu çıkış.** Çerçevedeki paket sayısını azaltan hamleleri dışarıda
-bıraktığımızda %d yeni bölümde (%s) hiçbir kazanma durumuna ulaşılamadı.
+bıraktığımızda %d bölümde (%s) hiçbir kazanma durumuna ulaşılamadı.
 Bu bölümlerde daha uzun yollar da geçici olarak dışarı açılmayı gerektiriyor.
 
 %s

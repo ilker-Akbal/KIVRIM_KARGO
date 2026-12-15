@@ -1,0 +1,53 @@
+--------- beginning of main
+12-15 19:20:35.207  4819  4854 I godot   : Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+12-15 19:20:37.644  4819  4854 I godot   : 1:
+12-15 19:20:37.644  4819  4854 E godot   : ERROR: SceneShaderGLES3: Program linking failed:
+12-15 19:20:37.644  4819  4854 E godot   : Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+12-15 19:20:37.644  4819  4854 E godot   :
+12-15 19:20:37.644  4819  4854 E godot   :    at: _display_error_with_code (drivers/gles3/shader_gles3.cpp:262)
+12-15 19:20:37.644  4819  4854 E godot   : ERROR: Method/function failed.
+12-15 19:20:37.644  4819  4854 E godot   :    at: _compile_specialization (drivers/gles3/shader_gles3.cpp:464)
+12-15 19:20:37.843  4819  4854 I godot   : 1:
+12-15 19:20:37.843  4819  4854 E godot   : ERROR: SceneShaderGLES3: Program linking failed:
+12-15 19:20:37.843  4819  4854 E godot   : Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+12-15 19:20:37.843  4819  4854 E godot   :
+12-15 19:20:37.843  4819  4854 E godot   :    at: _display_error_with_code (drivers/gles3/shader_gles3.cpp:262)
+12-15 19:20:37.843  4819  4854 E godot   : ERROR: Method/function failed.
+12-15 19:20:37.843  4819  4854 E godot   :    at: _compile_specialization (drivers/gles3/shader_gles3.cpp:464)
+12-15 19:20:37.937  4819  4854 I godot   : 1:
+12-15 19:20:37.937  4819  4854 E godot   : ERROR: SceneShaderGLES3: Program linking failed:
+12-15 19:20:37.937  4819  4854 E godot   : Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+12-15 19:20:37.937  4819  4854 E godot   :
+12-15 19:20:37.937  4819  4854 E godot   :    at: _display_error_with_code (drivers/gles3/shader_gles3.cpp:262)
+12-15 19:20:37.937  4819  4854 E godot   : ERROR: Method/function failed.
+12-15 19:20:37.937  4819  4854 E godot   :    at: _compile_specialization (drivers/gles3/shader_gles3.cpp:464)
+12-15 19:20:38.049  4819  4854 I godot   : 1:
+12-15 19:20:38.049  4819  4854 E godot   : ERROR: SceneShaderGLES3: Program linking failed:
+12-15 19:20:38.049  4819  4854 E godot   : Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+12-15 19:20:38.049  4819  4854 E godot   :
+12-15 19:20:38.049  4819  4854 E godot   :    at: _display_error_with_code (drivers/gles3/shader_gles3.cpp:262)
+12-15 19:20:38.049  4819  4854 E godot   : ERROR: Method/function failed.
+12-15 19:20:38.049  4819  4854 E godot   :    at: _compile_specialization (drivers/gles3/shader_gles3.cpp:464)
+12-15 19:20:38.049  4819  4854 E godot   : WARNING: shader failed to compile, unable to bind shader.
+12-15 19:20:38.049  4819  4854 E godot   :    at: _version_bind_shader (./drivers/gles3/shader_gles3.h:215)
+12-15 19:20:38.081  4819  4854 I godot   : OpenGL API OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1) - Compatibility - Using Device: Google (Google Inc.) - Android Emulator OpenGL ES Translator (Google SwiftShader)
+12-15 19:20:38.302  4819  4854 I godot   :
+12-15 19:20:45.673  4819  4854 I godot   : 1:
+12-15 19:20:45.674  4819  4854 E godot   : ERROR: CanvasShaderGLES3: Program linking failed:
+12-15 19:20:45.674  4819  4854 E godot   : Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+12-15 19:20:45.674  4819  4854 E godot   :
+12-15 19:20:45.674  4819  4854 E godot   :    at: _display_error_with_code (drivers/gles3/shader_gles3.cpp:262)
+12-15 19:20:45.674  4819  4854 E godot   : ERROR: Method/function failed.
+12-15 19:20:45.674  4819  4854 E godot   :    at: _compile_specialization (drivers/gles3/shader_gles3.cpp:464)
+12-15 19:20:45.689  4819  4854 I godot   : 1:
+12-15 19:20:45.690  4819  4854 E godot   : ERROR: CanvasShaderGLES3: Program linking failed:
+12-15 19:20:45.690  4819  4854 E godot   : Fragment shader active uniforms exceed GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)
+12-15 19:20:45.690  4819  4854 E godot   :
+12-15 19:20:45.690  4819  4854 E godot   :    at: _display_error_with_code (drivers/gles3/shader_gles3.cpp:262)
+12-15 19:20:45.690  4819  4854 E godot   : ERROR: Method/function failed.
+12-15 19:20:45.690  4819  4854 E godot   :    at: _compile_specialization (drivers/gles3/shader_gles3.cpp:464)
+12-15 19:20:56.835  4819  4854 I godot   : KKLAB A frames=180 duration_us=8602491 events=0
+12-15 19:21:01.487  4819  4854 I godot   : KKLAB B frames=180 duration_us=4249134 events=30
+12-15 19:21:07.297  4819  4854 I godot   : KKLAB C frames=180 duration_us=5416869 events=30
+12-15 19:21:14.645  4819  4854 I godot   : KKLAB D frames=180 duration_us=6907391 events=0
+12-15 19:21:18.840  4819  4854 I godot   : KKLAB E frames=180 duration_us=3853599 events=0
