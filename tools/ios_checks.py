@@ -14,12 +14,33 @@ import yaml
 
 from ios_project import (ROOT, BUILD, GAME_VERSION, IOS_VERSION, bind_scheme, components, exported_project,
                          godot_version, identities, privacy_summary, product_sdk, simulator_settings, stage, validate)
-from ios_simulator import CheckError, choose_device, run, screenshot_size, simulate, validate_marker
+from ios_simulator import CheckError, choose_device, install, run, screenshot_size, simulate, validate_marker
 from ios_toolchain_tests import ToolchainTests
 from ios_arm64 import combine
 
 
 class Guards(unittest.TestCase):
+    def test_slow_install_requires_matching_container(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("builtins.print"):
+            root = Path(tmp)
+            app, installed = root / "source", root / "installed"
+            app.mkdir()
+            installed.mkdir()
+            (app / "KivrimKargo.pck").write_bytes(b"probe")
+            for accepted, contents in ((False, b"game"), (True, b"probe")):
+                (installed / "KivrimKargo.pck").write_bytes(contents)
+                delays = [CheckError("simctl install timed out after 300s"), str(installed)]
+                evidence = {}
+                with patch("ios_simulator.simctl", side_effect=delays) as cli:
+                    if accepted:
+                        install(None, app, None, "probe_install", evidence)
+                    else:
+                        with self.assertRaisesRegex(CheckError, "PCK mismatch"):
+                            install(None, app, None, "probe_install", evidence)
+                    self.assertTrue(evidence["probe_install_timeout"])
+                    self.assertEqual(cli.call_args_list[0].kwargs["timeout"], 300)
+                    self.assertEqual(cli.call_count, 2)
+
     def test_arm64_assembly_is_limited_to_simulator_debug(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name)

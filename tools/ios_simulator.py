@@ -8,6 +8,7 @@ import re
 import shutil
 import struct
 import subprocess
+import tempfile
 import time
 import uuid
 import zlib
@@ -109,8 +110,47 @@ def choose_device(inventory, kind):
     raise CheckError(f"BLOCKED: required {kind} type or iOS 27+ simulator runtime absent")
 
 
-def simctl(*args, timeout=90):
-    return run(f"simctl {args[0]}", "xcrun", "simctl", *args, timeout=timeout)
+def simctl(*args, timeout=120):
+    # Spawned simulator services can inherit pipes. Wait only for simctl itself.
+    label = "simctl " + args[0]
+    start = time.monotonic()
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        try:
+            result = subprocess.run(["xcrun", "simctl", *args], stdout=out, stderr=err, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise CheckError(f"{label} timed out after {timeout}s") from None
+        except OSError:
+            raise CheckError(f"{label} unavailable") from None
+        if result.returncode:
+            err.seek(0)
+            stderr = err.read().decode("utf-8", "replace")
+            codes = re.findall(r"\b(?:MIInstallerErrorDomain|IXUserPresentableErrorDomain|"
+                               r"NSPOSIXErrorDomain|FBSOpenApplicationServiceErrorDomain|"
+                               r"NSCocoaErrorDomain|IXErrorDomain)\b[, ]+(?:code=|Code=)?\d+", stderr)
+            raise CheckError(f"{label} failed ({result.returncode}) " + " ".join(codes[:3]))
+        if args[0] != "io":
+            print(label, round(time.monotonic() - start, 1), "s", flush=True)
+        out.seek(0)
+        return out.read().decode("utf-8", "replace").strip()
+
+
+def install(device, app, bundle, stage, evidence):
+    """A timed-out client may leave a completed installation. Verify the actual payload."""
+    start = time.monotonic()
+    evidence["stage"] = stage
+    print(stage, "free MiB", shutil.disk_usage(app).free // (1024**2), flush=True)
+    try:
+        simctl("install", device, app, timeout=300)
+    except CheckError as error:
+        if "timed out" not in str(error):
+            raise
+        evidence[stage + "_timeout"] = True
+    installed = Path(simctl("get_app_container", device, bundle, "app"))
+    check(installed.is_absolute() and installed.is_dir(), "No installed app container")
+    pck = installed / "KivrimKargo.pck"
+    check(pck.is_file() and pck.read_bytes() == (app / pck.name).read_bytes(),
+          "Installed simulator PCK mismatch")
+    evidence[stage + "_seconds"] = round(time.monotonic() - start, 1)
 
 
 def validate_marker(data, expected):
@@ -163,15 +203,21 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
     expected = DEVICES[kind][1]
     native = folder / "native"
     native.mkdir(parents=True)
-    simctl("bootstatus", device, "-b", timeout=180)
-    simctl("install", device, app)
+    evidence["stage"] = "boot"
+    simctl("bootstatus", device, "-b", timeout=360)
+    # First boot can finish before the installation service is ready.
+    evidence["stage"] = "application service"
+    simctl("listapps", device, timeout=240)
+    install(device, app, bundle, "game_install", evidence)
+    evidence["stage"] = "game_launch"
     launch(device, bundle)
-    time.sleep(5)
+    time.sleep(15)
     native_seen = {native_shot(device, native / "normal-app.png", expected)}
     simctl("terminate", device, bundle)
     simctl("uninstall", device, bundle)
     evidence["normal_app"] = "launched"
-    simctl("install", device, probe)
+    install(device, probe, bundle, "probe_install", evidence)
+    evidence["stage"] = "probe_launch"
     first = launch(device, bundle)
     container = Path(simctl("get_app_container", device, bundle, "data"))
     check(container.is_absolute() and container.is_dir(), "Missing simulator data container")
@@ -179,10 +225,12 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
     evidence.update(renderer=saved["renderer"], engine=saved["engine"], app_version=saved["app_version"],
                     arch=saved["arch"], restart="PASS", first_win="PASS undo, hint and save")
     simctl("terminate", device, bundle)
+    evidence["stage"] = "relaunch"
     check(launch(device, bundle) != first, "Expected a fresh process on relaunch")
     evidence["shots"] = {}
     seen = set()
     for label in LABELS:
+        evidence["stage"] = label
         work, data = wait_marker(container, label)
         # The app holds the exact pose until the host takes an independent
         # native screenshot. Store candidates come from the live RGB viewport.
@@ -206,6 +254,7 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
                     relaunch="PASS progress restored and 002 opened")
     evidence["manual"] = "NOT TESTED: audio listening, layout review, real window resizing and device"
     simctl("terminate", device, bundle)
+    evidence["stage"] = "done"
 
 
 def simulate(app, probe, bundle, out, report):
