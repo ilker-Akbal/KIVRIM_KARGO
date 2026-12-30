@@ -170,7 +170,7 @@ def godot_version(text):
     return text
 
 
-def exported_project(out, evidence):
+def exported_project(out, evidence, configuration="Debug"):
     project = out / f"{APP_NAME}.xcodeproj"
     definition = project / "project.pbxproj"
     scheme = project / "xcshareddata/xcschemes" / f"{APP_NAME}.xcscheme"
@@ -186,8 +186,12 @@ def exported_project(out, evidence):
     check(bind_scheme(pbx, scheme.read_bytes(), APP_NAME)[1] == 0, "Scheme still has dangling references")
     evidence["scheme_references_repaired"] = changes
     info = json.loads(run("Xcode project", "xcodebuild", "-list", "-json", "-project", project))["project"]
-    check(APP_NAME in info["schemes"] and APP_NAME in info["targets"] and "Debug" in info["configurations"],
-          "Missing Xcode scheme, app target or Debug configuration")
+    check(APP_NAME in info["schemes"] and APP_NAME in info["targets"] and configuration in info["configurations"],
+          "Missing Xcode scheme, app target or requested configuration")
+    if configuration == "Release":
+        action = ET.fromstring(fixed).find("./ArchiveAction")
+        check(action is not None and action.get("buildConfiguration") == configuration,
+              "Archive action is not Release")
     return project
 
 
