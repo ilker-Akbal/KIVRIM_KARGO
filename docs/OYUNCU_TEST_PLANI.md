@@ -1,4 +1,4 @@
-# KIVRIM KARGO · v0.7.0-rc1 · Oyuncu testi
+# KIVRIM KARGO · v0.7.0-rc2 · Oyuncu testi
 
 **HUMAN PLAYTEST NOT TESTED.** [Kısa gözlem formu ve test kurulumu](OYUNCU_TEST_FORMU.md)
 

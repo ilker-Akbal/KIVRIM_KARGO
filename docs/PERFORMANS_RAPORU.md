@@ -1,3 +1,24 @@
+# Android performansı · Faz 8 · 0.7.0 RC2
+
+**PERFORMANCE PARTIAL · EMULATOR / HOST BOTTLENECK SUSPECTED · PHYSICAL ANDROID NOT TESTED**
+
+[Kaynak farkları, deney yöntemi ve tanı sonuçları](FAZ8_PERFORMANS_KOK_NEDEN.md) · [264 senaryo satırı](olcum-rc2-ab.tsv) · [12 süreç ve sistem sayaçları](olcum-rc2-host.tsv) · [Bağımsız boş ve tek piksel testleri](olcum-rc2-kontrol.tsv)
+
+| Seri | Oyun | Menü | Stres | K ve Q |
+|---|---:|---:|---:|---:|
+| Faz 6 tarihsel | 18/18 | 18/18 | 119/126 | 36/36 |
+| Faz 7 RC1 tarihsel | 10/18 | 1/18 | 52/126 | 23/36 |
+| Faz 8 A · 0.6.0 | 2/12 | 2/12 | 17/84 | 7/24 |
+| Faz 8 B · 0.7.0 RC1 | 1/12 | 2/12 | 20/84 | 8/24 |
+
+16 ve 30 Aralık 2026’da her çözünürlükte dört ayrı Android süreci A-B-B-A sırasıyla çalıştırıldı. Her süreç bir soğuk ve bir sıcak tur verdi. 720×1280 ile 1080×1920 ilk oturumda, 1080×2400 ikinci oturumda ölçüldü. A ve B aynı blok içinde karşılaştırıldı. Yeni sonuçlar arşiv APK’larının tekrarı. RC2’nin paket testleri [ayrı kayıtta](YAYIN_HAZIRLIK_RAPORU.md).
+
+**Kabul kararı.** 58 FPS ve p95 ≤20 ms birlikte sağlanamadı. Eşlenmiş p95 değişiminin medyanı oyunda −0,421 ms, menüde +1,571 ms. Aynı sürümün iki tekrarı arasındaki mutlak farkın medyanları sırasıyla 4,766 ve 9,002 ms. 21 başarısız oyunun 18’inde ve 20 başarısız menünün 17’sinde tek piksel kontrolü de başarısızdı. RC1’e özgü tekrarlanabilir bir oyun gerilemesi saptanmadı. Önceki performansın korunduğu da kanıtlanmadı. Çizim, animasyon, çözünürlük ve kare sınırı değişmedi.
+
+Fiziksel ARM64 telefon ve daha iyi yalıtılmış bir makinede yeniden ölçüm gerekiyor. K ve Q süreleri hiçbir sonuçtan düşülmedi. Önceki iki rapor aşağıda korunuyor.
+
+---
+
 # Android performansı · Faz 7 · 0.7.0 RC1
 
 **PARTIAL · Performans kabul eşiği her turda sağlanamadı. PHYSICAL PERFORMANCE NOT TESTED.** [Faz 7 tablosu](olcum-070.tsv) 24 turu içerir. Aşağıdaki Faz 6 raporu ve yedi ayrı stres sapması tarihsel kayıt olarak korunmuştur.
@@ -119,7 +140,7 @@ Hücreler **FPS / p95 ms / p99 ms**. × aynı satır ve senaryoda en az bir eşi
 
 **Sürücü riski.** Doğrudan SwiftShader GLES yolundaki `GL_MAX_FRAGMENT_UNIFORM_VECTORS (261)` hatasının [boş sahne](swiftshader-bos.txt) ve [oyun](swiftshader-oyun.txt) kayıtları korunuyor. Bu seri donanım yolu ile alındı. SwiftShader ve geçici ANGLE yolu bu fazda tekrar ölçülmedi.
 
-## RC1 için tekrar çalıştırma
+## Tek sürüm için tekrar çalıştırma
 
 Yalnız teste ayrılmış API 36 emülatöründe, JDK 17, Android SDK, Godot 4.7.2, şablonlar ve PATH içinde ADB ile çalıştırın. [Laboratuvar](../tools/lab.ps1) dışa aktarma sırasında projeyi geçici olarak değiştirir. Diğer paketlemeleri aynı anda çalıştırmayın. İlk Android tam ekran onayını ölçüm dışında kapatın. [Ölçüm](../tools/measure.py) ve [özet](../tools/stats.py) için yeni bir önek seçin.
 
@@ -127,7 +148,7 @@ Yalnız teste ayrılmış API 36 emülatöründe, JDK 17, Android SDK, Godot 4.7
 .\tools\lab.ps1 -Mode benchmark
 $serial = 'emulator-5580'
 python -B tools/measure.py --serial $serial --prefix deneme --runs 3
-$files = Get-ChildItem build/scratch/phase7/deneme*.json | Select-Object -ExpandProperty FullName
+$files = Get-ChildItem build/scratch/phase8/deneme*.json | Select-Object -ExpandProperty FullName
 python -B tools/stats.py --tsv --targets $files
 python -B tools/android_probe.py --serial $serial
 ```

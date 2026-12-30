@@ -1,6 +1,7 @@
 """Drive only newly created CoreSimulator devices. No signing or account access."""
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -34,8 +35,11 @@ def run(label, *cmd, timeout=90):
     except (OSError, subprocess.TimeoutExpired):
         raise CheckError(f"{label} unavailable or timed out") from None
     check(result.returncode == 0, f"{label} failed ({result.returncode})")
-    if label.startswith("Godot"):
-        check("ERROR:" not in result.stderr + result.stdout, label + " reported an error")
+    if label.startswith(("Godot", "Xcode")):
+        # The editor can exit successfully even after reporting export errors.
+        output = re.sub(r"\x1b\[[0-9;]*m", "", result.stderr + "\n" + result.stdout)
+        failure = re.search(r"(?im)\b(?:error\s*:|export (?:of [^\n]* )?failed\b|build failed\b)", output)
+        check(not failure, label + " reported an error despite zero exit")
     return result.stdout.strip()
 
 
@@ -96,6 +100,22 @@ def simctl(*args, timeout=90):
     return run(f"simctl {args[0]}", "xcrun", "simctl", *args, timeout=timeout)
 
 
+def validate_marker(data, expected):
+    check(data["label"] == expected and data["engine"] == "4.7.2"
+          and data["renderer"] == "gl_compatibility", "Unexpected Godot runtime or renderer")
+    check(data["checks"] > 0 and data["earned"] == 1, "Invalid test or reward count")
+    if expected == "saved":
+        check(data["level"] == data["moves"] == 1, "Invalid first win")
+    elif expected in LABELS:
+        large = "-xl-" in expected
+        check(data["language"] == expected[:2] and data["level"] == int(expected[-3:])
+              and data["moves"] == 0 and data["text_size"] == (2 if large else 0)
+              and data["contrast"] is large, "Unexpected board or language for " + expected)
+        for key in ("safe_width", "safe_height", "board_width", "min_button"):
+            check(math.isfinite(data[key]) and data[key] > 0, "Invalid geometry for " + expected)
+        check(data["board_width"] <= data["safe_width"] + 1, "Board exceeds safe area")
+
+
 def wait_marker(container, expected):
     # Only a fresh test installation in this run's new simulator can write here.
     deadline = time.monotonic() + 75
@@ -104,6 +124,7 @@ def wait_marker(container, expected):
             data = json.loads(marker.read_text(encoding="utf-8"))
             check(data["label"] != "failed", f"Simulator assertion failed before {expected}")
             if data["label"] == expected:
+                validate_marker(data, expected)
                 return marker.parent, data
         time.sleep(0.25)
     raise CheckError("Timeout waiting for " + expected)
@@ -114,25 +135,33 @@ def native_shot(device, path, expected):
     check(screenshot_size(path, native=True) == expected, "Unexpected simulator screen size")
 
 
+def launch(device, bundle):
+    response = simctl("launch", device, bundle)
+    pid = re.search(r":\s*([1-9][0-9]*)$", response)
+    check(pid, "Simulator launch did not return a process")
+    return int(pid[1])
+
+
 def exercise(device, app, probe, bundle, folder, kind, evidence):
     expected = DEVICES[kind][1]
     native = folder / "native"
     native.mkdir(parents=True)
     simctl("bootstatus", device, "-b", timeout=180)
     simctl("install", device, app)
-    simctl("launch", device, bundle)
+    launch(device, bundle)
     time.sleep(5)
     native_shot(device, native / "normal-app.png", expected)
     simctl("terminate", device, bundle)
     simctl("uninstall", device, bundle)
     evidence["normal_app"] = "launched"
     simctl("install", device, probe)
-    simctl("launch", device, bundle)
+    first = launch(device, bundle)
     container = Path(simctl("get_app_container", device, bundle, "data"))
     check(container.is_absolute() and container.is_dir(), "Missing simulator data container")
-    wait_marker(container, "saved")
+    _, saved = wait_marker(container, "saved")
+    evidence.update(renderer=saved["renderer"], engine=saved["engine"], first_win="PASS undo, hint and save")
     simctl("terminate", device, bundle)
-    simctl("launch", device, bundle)
+    check(launch(device, bundle) != first, "Expected a fresh process on relaunch")
     evidence["shots"] = {}
     seen = set()
     for label in LABELS:
@@ -153,13 +182,15 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
                                     ("safe_width", "safe_height", "board_width", "min_button")}
         (work / (label + ".ack")).touch()
     _, done = wait_marker(container, "done")
-    evidence["checks"] = int(done["checks"])
+    evidence.update(checks=int(saved["checks"]) + int(done["checks"]),
+                    relaunch="PASS progress restored and 002 opened")
     evidence["manual"] = "NOT TESTED: audio listening, layout review, real window resizing and device"
     simctl("terminate", device, bundle)
 
 
 def simulate(app, probe, bundle, out, report):
     inventory = json.loads(simctl("list", "--json"))
+    existing = {d["udid"].lower() for group in inventory.get("devices", {}).values() for d in group}
     for kind in DEVICES:
         evidence = report["devices"][kind] = {"status": "NOT TESTED"}
         device = None
@@ -168,19 +199,32 @@ def simulate(app, probe, bundle, out, report):
             evidence.update(model=model["name"], runtime=runtime["version"])
             created = simctl("create", "KivrimQA-" + uuid.uuid4().hex[:10],
                              model["identifier"], runtime["identifier"])
-            check(re.fullmatch(r"[A-Fa-f0-9-]{36}", created), "Invalid simulator identifier")
+            check(str(uuid.UUID(created)) == created.lower() and created.lower() not in existing,
+                  "Expected a newly created simulator")
             device = created
             exercise(device, app, probe, bundle, out / kind, kind, evidence)
             evidence["status"] = "PASS simulator automation"
         except CheckError as error:
-            evidence["status"] = str(error)
+            evidence["status"] = str(error) if str(error).startswith("BLOCKED:") else f"FAIL: {error}"
+        except Exception as error:
+            # Malformed data, I/O or an unexpected error on one model should not
+            # suppress the other model's test or disclose private paths.
+            evidence["status"] = "FAIL: " + type(error).__name__
         finally:
             if device:
                 try:
                     simctl("shutdown", device)
                 except CheckError:
                     pass  # A failed boot may have left the new simulator off.
-                simctl("delete", device)
+                try:
+                    simctl("delete", device)
+                except CheckError:
+                    evidence["cleanup"] = "FAIL deleting temporary device"
+                    if evidence["status"].startswith("PASS"):
+                        evidence["status"] = "FAIL: simulator cleanup"
+        folder = out / kind
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "report.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
         print(kind, evidence["status"])
     check(all(d["status"].startswith("PASS") for d in report["devices"].values()),
           "Simulator coverage incomplete, see separate device results")

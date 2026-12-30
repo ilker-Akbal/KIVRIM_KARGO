@@ -33,10 +33,10 @@ def main():
         require(result.returncode == 0, f"ADB {args[0]} failed. No data removed.")
         return result.stdout.decode().strip()
 
-    listing = (ROOT / "build/SHA256-0.7.0-rc1.txt").read_text(encoding="ascii").splitlines()
+    listing = (ROOT / "build/SHA256-0.7.0-rc2.txt").read_text(encoding="ascii").splitlines()
     apk = ROOT / "build" / APK
     sha = hashlib.sha256(apk.read_bytes()).hexdigest()
-    require(sha + "  " + APK in listing, "RC1 APK digest mismatch")
+    require(sha + "  " + APK in listing, "RC2 APK digest mismatch")
     fixture = (ROOT / "tests/fixtures" / FIXTURES[options.completed]).read_bytes()
     require(json.loads(fixture)["completed"] == list(range(1, int(options.completed)+1)), "Unexpected fixture")
     require(adb("get-state") == "device", "No authorized device")

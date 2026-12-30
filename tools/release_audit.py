@@ -1,4 +1,4 @@
-"""Local RC1 audit. Never print matching bytes, credentials or Git author fields."""
+"""Local RC2 audit. Never print matching bytes, credentials or Git author fields."""
 import collections
 import hashlib
 import json
@@ -9,12 +9,15 @@ import struct
 import zlib
 from zipfile import ZipFile
 
+import check_public
+from payload_compare import windows
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
-ARCHIVE = BUILD / "archive/0.6.0"
-STEM = "KivrimKargo-0.7.0-TEST-ONLY"
+ARCHIVE = BUILD / "archive/0.7.0-rc1"
+STEM = "KivrimKargo-0.7.0-rc2-TEST-ONLY"
 FILES = [
-    "KivrimKargo-Windows-x64-0.7.0-rc1.zip",
+    "KivrimKargo-Windows-x64-0.7.0-rc2.zip",
     "windows/KivrimKargo.exe", "windows/KivrimKargo.pck",
     "android/KivrimKargo-debug.apk", f"android/{STEM}.aab", f"android/{STEM}-universal.apk",
 ]
@@ -32,7 +35,7 @@ SDK = re.compile(rb"com/google/android/gms/(?:ads|analytics)/|com/google/firebas
                  rb"|com/android/billingclient/|com/facebook/ads/|com/unity3d/ads/|com/applovin/|io/sentry/"
                  rb"|com/bugsnag/|com/appsflyer/|com/adjust/sdk/|com/mixpanel/|com/flurry/|com/amplitude/")
 FORBIDDEN = re.compile(r"(?i)(?:^|/)(?:tests|tools|build|docs|public|fixtures|\.github|\.git)/|"
-                       r"(?:^|/)profile[^/]*\.json|kivrim_(?:lab|store|benchmark|gallery|empty|ios)")
+                       r"(?:^|/)profile[^/]*\.json|kivrim_(?:lab|store|benchmark|gallery|empty|control|ios)")
 hits = collections.Counter()
 
 
@@ -110,7 +113,7 @@ def payload(path):
 
 
 def compare_release_dex(old, new, bundle):
-    """For this pair of builds only, account for both changed version constants."""
+    """Only Android versionCode changed between RC1 and RC2."""
     key = "base/dex/classes.dex" if bundle else "classes.dex"
     prof = ("BUNDLE-METADATA/com.android.tools.build.profiles/" if bundle else "assets/dexopt/") + "baseline.prof"
     normalized = []
@@ -127,35 +130,41 @@ def compare_release_dex(old, new, bundle):
     a, b = old[key], new[key]
     require(len(a) == len(b), "Different DEX length")
     diff = [(i, x, y) for i, (x, y) in enumerate(zip(a[32:], b[32:]), 32) if x != y]
-    require(len(diff) == 2 and diff[0][0] == a.index(b"0.6.0") + 2 and
-            [(x, y) for _, x, y in diff] == [(54, 55), (6, 7)], "Unexpected release DEX delta")
+    require([(x, y) for _, x, y in diff] == [(7, 8)], "Unexpected release DEX delta")
     old[key], old[prof] = b, new[prof]
 
 
 def compatibility():
     require(not git("diff", "--name-only", "1d96730", "--", "scripts", "scenes", "assets", "data"),
             "Game inputs changed since v0.6.0")
+    prior = (ARCHIVE/"SHA256-0.7.0-rc1.txt").read_text(encoding="ascii").splitlines()
+    require(len(prior) == 6, "Missing RC1 digests")
+    for line in prior:
+        sha, name = line.split("  ")
+        copy = (ARCHIVE/name).resolve()
+        require(copy.is_relative_to(ARCHIVE.resolve()) and hashlib.sha256(copy.read_bytes()).hexdigest() == sha,
+                "RC1 archive mismatch")
+    current_pack = windows(BUILD)
+    require(current_pack == windows(ARCHIVE), "Windows PCK assets differ from RC1")
+    for name, data in current_pack.items():
+        inspect(name, data, "delivery")
+    print("RC1 archive and RC2 Windows PCK contents verified")
     for rel in FILES[3:]:
-        previous = ARCHIVE / rel.replace("0.7.0", "0.6.0")
+        previous = ARCHIVE / rel.replace("-rc2-TEST-ONLY", "-TEST-ONLY")
         current = BUILD / rel
         old, new = payload(previous), payload(current)
-        prefix = "assetPackInstallTime/assets/" if rel.endswith(".aab") else "assets/"
-        settings, index = prefix+"project.binary", prefix+"assets.sparsepck"
         require(set(old) == set(new), "APK or bundle payload inventory")
-        require(old[settings].replace(b"0.6.0", b"0.7.0") == new[settings], "Godot configuration")
-        # Godot sparse PCK entries use MD5 for the asset index, never for authentication.
-        old[index] = old[index].replace(hashlib.md5(old[settings]).digest(), hashlib.md5(new[settings]).digest())
-        old[settings] = new[settings]
         if STEM in rel:
             compare_release_dex(old, new, rel.endswith(".aab"))
         require(old == new, "Payload differs beyond version and Godot index")
-        print(current.name, len(new), "v0.6.0 payload entries equivalent after version normalization")
+        print(current.name, len(new), "RC1 payload entries equivalent after versionCode normalization")
 
 
 def packages():
     records = []
     checks = json.loads((BUILD / f"android/{STEM}-checks.json").read_text(encoding="utf8"))
-    require(checks["version"] == "0.7.0" and checks["code"] == 7 and not checks["permissions"], "Android checks")
+    require(checks["version"] == "0.7.0" and checks["code"] == 8 and
+            checks["candidate"] == "rc2" and not checks["permissions"], "Android checks")
     for rel in FILES:
         path = BUILD / rel
         raw = path.read_bytes()
@@ -184,6 +193,15 @@ def packages():
     return records
 
 
+def check_preview():
+    name = "web/KivrimKargo-0.7.0-rc2-PREVIEW-ONLY.zip"
+    path = BUILD/name
+    require(path.is_file(), "Run check_public.py --preview first")
+    assets, _ = check_public.preflight()
+    check_public.preview(assets)  # byte-compare against the allowlist and current headers
+    return hashlib.sha256(path.read_bytes()).hexdigest()+"  "+name
+
+
 if __name__ == "__main__":
     sources()
     compatibility()
@@ -192,5 +210,6 @@ if __name__ == "__main__":
         for (area, category), count in hits.items():
             print("REVIEW", area, category, count)
         raise SystemExit(1)
-    (BUILD / "SHA256-0.7.0-rc1.txt").write_text("\n".join(records)+"\n", encoding="ascii")
-    print("PASS limited static audit and six SHA-256 digests")
+    records.append(check_preview())
+    (BUILD / "SHA256-0.7.0-rc2.txt").write_text("\n".join(records)+"\n", encoding="ascii")
+    print("PASS limited static audit and", len(records), "SHA-256 digests")

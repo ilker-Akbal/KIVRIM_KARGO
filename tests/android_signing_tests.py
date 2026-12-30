@@ -66,12 +66,27 @@ class SigningTests(unittest.TestCase):
                     build.release_credentials()
                 run.assert_not_called()
 
+    def test_release_preflight_rejects_other_git_trees(self):
+        (self.folder / ".git").touch()  # Worktrees can have a .git file in place of a directory.
+        with patch.object(build, "run") as run, self.assertRaises(RuntimeError):
+            build.release_credentials()
+        run.assert_not_called()
+
+    def test_malformed_fingerprint_not_silently_normalized(self):
+        plain = self.pin.replace(":", "")
+        with patch.dict(os.environ, {verify.PIN_ENV: plain}):
+            self.assertEqual(verify.upload_pin(), plain.lower())
+        for value in (self.pin + ":", self.pin.replace(":", "::"), "G" * 64):
+            with patch.dict(os.environ, {verify.PIN_ENV: value}), self.assertRaises(RuntimeError):
+                verify.upload_pin()
+
     def test_child_environment_omits_secrets(self):
-        with patch.dict(os.environ, {verify.PASS_ENV: secrets.token_urlsafe(32)}), \
+        unwanted = (verify.PASS_ENV, "KIVRIM_KEY_PASS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "JAVA_TOOL_OPTIONS")
+        with patch.dict(os.environ, {name: secrets.token_urlsafe(32) for name in unwanted}), \
                 patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as run:
             verify.run("godot")
             child_env = run.call_args.kwargs["env"]
-            self.assertFalse(set(child_env).intersection({*self.values, verify.PASS_ENV}))
+            self.assertFalse(set(child_env).intersection({*self.values, *unwanted}))
 
     def test_test_only_fingerprint_cannot_be_pinned_for_upload(self):
         test = self.text.replace("Example", "KIVRIM KARGO TEST ONLY")
@@ -80,6 +95,8 @@ class SigningTests(unittest.TestCase):
             verify.certificate_digest(test, False)
         with self.assertRaises(RuntimeError):
             verify.certificate_digest(self.text, True)
+        with self.assertRaises(RuntimeError):
+            verify.certificate_digest(test.replace("KIVRIM KARGO", "OTHER"), True)
 
     def test_wrong_file_or_mode_is_rejected_before_tools(self):
         test = Path("fixture-TEST-ONLY.aab")
@@ -100,6 +117,41 @@ class SigningTests(unittest.TestCase):
                 self.assertNotIn(b"profileable", manifest.read_bytes())
                 raise RuntimeError("forced failure")
         self.assertEqual(original, (config.read_bytes(), manifest.read_bytes()))
+
+    def test_candidate_names_and_no_previous_version_overwrite(self):
+        current = build.artifact_names(True)
+        self.assertEqual(current[0], "KivrimKargo-0.7.0-rc2-TEST-ONLY.aab")
+        self.assertEqual(build.artifact_names(False)[0], "KivrimKargo-0.7.0-rc2.aab")
+        self.assertFalse(set(current).intersection(build.artifact_names(False)))
+        previous = self.folder / "KivrimKargo-0.7.0-TEST-ONLY.aab"
+        previous.write_bytes(b"old candidate")
+        stage = self.folder / "staging"
+        stage.mkdir()
+        for name in current:
+            (stage / name).write_bytes(b"new candidate")
+        with patch.object(build, "OUT", self.folder):
+            build.install_outputs(stage, current)
+            self.assertEqual(previous.read_bytes(), b"old candidate")
+            for name in current:
+                self.assertEqual((self.folder / name).read_bytes(), b"new candidate")
+            with patch.object(build, "bundletool") as download, self.assertRaisesRegex(RuntimeError, "already exists"):
+                build.build("not-used", True)
+            download.assert_not_called()
+
+    def test_output_collision_after_preflight_rolls_back_new_files_only(self):
+        stage = self.folder / "staging"
+        stage.mkdir()
+        names = build.artifact_names(True)
+        for name in names:
+            (stage / name).touch()
+        existing = self.folder / names[1]
+        with patch.object(build, "OUT", self.folder), \
+                patch.object(build, "check_destinations", side_effect=lambda _: existing.write_bytes(b"keep")):
+            with self.assertRaisesRegex(RuntimeError, "collision"):
+                build.install_outputs(stage, names)
+        self.assertEqual(existing.read_bytes(), b"keep")
+        self.assertFalse((self.folder / names[0]).exists())
+        self.assertFalse((self.folder / names[-1]).exists())
 
 
 @unittest.skipUnless(os.name == "nt", "Windows PowerShell guard")
@@ -123,6 +175,10 @@ class VaultGuardTests(unittest.TestCase):
 
     def test_whatif_creates_nothing(self):
         self.assertEqual(self.check_guard(self.vault, "-Create", "-WhatIf", expected=b"encrypted backups"), 0)
+        self.assertEqual(list(self.vault.iterdir()), [])
+
+    def test_permissions_probe_confirms_and_removes_owner_only_empty_file(self):
+        self.assertEqual(self.check_guard(self.vault, "-CheckPermissions", expected=b"ACL verified"), 0)
         self.assertEqual(list(self.vault.iterdir()), [])
 
     def test_prohibit_repository_and_other_git_trees(self):

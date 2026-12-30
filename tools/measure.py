@@ -16,21 +16,26 @@ SCENARIOS = set("KNMBCDEFGJQ")
 
 def adb(*args):
     target = ["adb", "-s", options.serial]
-    for attempt in range(4):
+    for attempt in range(8):
         out = subprocess.run([*target, *args], capture_output=True, text=True,
                              encoding="utf-8", timeout=45)
         if out.returncode == 0:
             return out.stdout.strip()
-        if attempt == 3 or not any(w in out.stderr for w in ("not found", "offline", "closed", "daemon", "device")):
+        if attempt == 7 or not any(w in out.stderr.lower() for w in (
+                "not found", "offline", "closed", "daemon", "device", "protocol fault", "connection reset")):
             raise RuntimeError(out.stderr or out.stdout or "ADB operation failed")
-        subprocess.run([*target, "wait-for-device"], check=True, timeout=40)
+        time.sleep(2)
+        try:
+            subprocess.run([*target, "wait-for-device"], capture_output=True, timeout=12)
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def shell(*args):
     return adb("shell", *args)
 
 
-def pair(tag):
+def pair(tag, on_complete=None):
     path = options.out / tag
     if path.with_suffix(".json").exists() or (options.out / (tag + "-warm.json")).exists():
         raise FileExistsError(f"Choose a new prefix. Capture {tag} already exists.")
@@ -40,10 +45,10 @@ def pair(tag):
         raise RuntimeError(started)
     print(tag, started, flush=True)
     time.sleep(65)
-    collect(tag)
+    collect(tag, on_complete, started)
 
 
-def collect(tag):
+def collect(tag, on_complete=None, started=""):
     installed = shell("pm", "path", PACKAGE).splitlines()[0].removeprefix("package:")
     if shell("sha256sum", installed).split()[0].lower() != digest:
         raise ValueError("Installed lab APK hash mismatch")
@@ -60,6 +65,8 @@ def collect(tag):
     if "ERROR:" in messages or "SCRIPT ERROR" in messages or PACKAGE not in shell("dumpsys window | grep mCurrentFocus"):
         raise RuntimeError("Check the lab log and close any Android prompts before measuring.")
     pss = re.search(r"TOTAL PSS:\s+(\d+)", shell("dumpsys", "meminfo", PACKAGE))
+    if on_complete:
+        on_complete(pid, started, messages)
     for suffix, filename, kind in [("", "performance.json", "cold"), ("-warm", "warm.json", "warm")]:
         result = json.loads(shell("run-as", PACKAGE, "cat", "files/" + filename))
         if result["pass"] != kind or set(result["scenarios"]) != SCENARIOS:
@@ -89,13 +96,13 @@ if __name__ == "__main__":
     cli.add_argument("--version", default="0.7.0")
     cli.add_argument("--sizes", nargs="+", default=["720x1280","1080x1920","1080x2400"])
     cli.add_argument("--runs", type=int, default=3)
-    cli.add_argument("--out", type=Path, default=Path("build/scratch/phase7"))
+    cli.add_argument("--out", type=Path, default=Path("build/scratch/phase8"))
     cli.add_argument("--apk", type=Path, default=None)
     options = cli.parse_args()
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", options.prefix) or options.runs < 1:
         cli.error("Choose a simple filename prefix and a positive run count.")
     options.out.mkdir(exist_ok=True, parents=True)
-    options.apk = options.apk or Path("build/scratch/phase7") / f"benchmark-{options.version}.apk"
+    options.apk = options.apk or Path("build/scratch/phase8") / f"benchmark-{options.version}.apk"
     digest = hashlib.sha256(options.apk.read_bytes()).hexdigest()
     print("APK SHA-256", digest)
     print(shell("wm", "size"), shell("wm", "density"))

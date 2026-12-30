@@ -1,11 +1,12 @@
-# iOS derleme hazırlığı · 0.7.0 (7) · RC1
+# iOS derleme hazırlığı · 0.7.0 (7) · RC2
 
-**16 Aralık 2026 · iOS BUILD BLOCKED.** Windows üzerinde kaynaklar ve simülatör testinin yerel provası doğrulandı. Xcode çalıştırılmadı. iPhone, iPad, iOS cihazı ve TestFlight sonuçları **NOT TESTED**. IPA, cihaz arşivi ve iOS ekran görüntüsü üretilmedi.
+**16 Aralık 2026 · iOS BUILD BLOCKED.** Windows üzerinde kaynaklar, yerel Godot şablonu ve Python denetimleri sınandı. Xcode çalıştırılmadı. iPhone, iPad, iOS cihazı ve TestFlight sonuçları **NOT TESTED**. İmzasız simülatör uygulaması, IPA, cihaz arşivi ve iOS ekran görüntüsü üretilmedi. iOS’ta önceki 7 numaralı yapı gönderilmediği için sürüm 0.7.0, yapı 7 olarak kaldı. RC2 etiketi yalnız rapor ve test çıktılarında yer alır.
 
 | Denetim | Sonuç | Kanıt veya eksik |
 |---|---|---|
 | Proje ve dışa aktarma ayarları | PASS | Dikey ekran, Compatibility, iPhone ve iPad, 0.7.0 ve yapı 7. Yalnızca Xcode projesi üretilir. |
-| Şablon ve simge | PASS | Yerel 4.7.2.stable/ios.zip içindeki debug ve release XCFramework metaverisinde hem cihaz hem simülatör için arm64 var. İki simge ayarı da 1024×1024, 8 bit RGB ve alfasız PNG. |
+| Platform kitaplıkları ve simge | PASS | Yerel 4.7.2.stable/ios.zip içinde hem cihaz hem simülatör için arm64 kayıtları ve kitaplık girdileri var. İki simge ayarı da 1024×1024, 8 bit RGB ve alfasız PNG. |
+| Xcode şeması | PARTIAL | Şablonda var olmayan bir hedefe giden dört başvuru bulundu. [Yerel onarım denemesi](CI_DOGRULAMA.md) geçti. Xcode sonucu henüz yok. |
 | CI EXECUTION BLOCKED | BLOCKED | Uzak depo ve çalıştırma izni yok. **IOS CI NOT TESTED**. [CI doğrulaması](CI_DOGRULAMA.md) |
 | Xcode ve SDK | BLOCKED | Bu makinede macOS, Xcode ve simülatör çalıştırma ortamı yok. |
 | Apple kimlikleri | BLOCKED | Bu uygulamaya ayrılan Bundle ID ve ilgili Team ID doğrulanmadı. |
@@ -33,7 +34,11 @@ python3 -B tools/ios_project.py --build --simulate
 
 [Derleme betiği](../tools/ios_project.py) yalnızca `build/ios/sim-*/` altında geçici derleme girdilerini hazırlar. Çalışma kopyasındaki ayarlar ve oyun dosyaları değişmez. Normal oyuna ait doğrulanacak Xcode projesi `game/KivrimKargo.xcodeproj` konumuna, ayrı test uygulaması `probe/` altına yazılır. Xcode için `Debug`, `iphonesimulator` ve imzasız derleme kullanılır. Normal uygulamada test sürücüsü yoktur. `--build` tek başına yalnızca normal uygulamayı derler.
 
+RC2, [resmî 4.7.2 sürümünü](https://github.com/godotengine/godot/releases/tag/4.7.2-stable), ortak şemayı, Xcode uygulama hedefini ve Debug yapılandırmasını kontrol eder. `xcodebuild -showBuildSettings` sonucunda takım ve uygulama kimlikleri, imzanın kapalı olması, arm64 ve simülatör platformu doğrulanır. Derlemeden sonra ikili mimarisi `lipo` ile sınanır. Uygulamadaki PCK ile dışa aktarılan PCK bire bir eşleşmelidir. Bu kontrollerden biri başarısız olursa simülatör testi başlatılmaz.
+
 [Simülatör betiği](../tools/ios_simulator.py) her cihaz için yeni bir simülatör açar. Önce normal oyunu başlatıp açılış görüntüsü alır. Ardından o simülatöre özel test uygulamasında 001’i açar, dönüşü geri alır, ücretsiz ipucunun hamle yapmadan doğru eklemi gösterdiğini kontrol eder ve bölümü bir hamlede çözer. Süreci sonlandırıp yeniden başlatır. 001 rekoru, bir pul ve 002’ye geçiş kontrol edilir. Sonraki ekranlarda yalnız bu test oturumunun belleğinde ileri bölümlere erişim açılır. Kullanıcı kayıtları veya gerçek cihazlar kullanılmaz.
+
+İlk açılış ve yeniden açılışın farklı süreçlerde gerçekleştiği doğrulanır. [RenderingServer](https://docs.godotengine.org/en/4.7/classes/class_renderingserver.html#class-renderingserver-method-get-current-rendering-method) üzerinden çalışmakta olan işleyicinin `gl_compatibility` olduğu denetlenir. 001 ve 054 dâhil her çekimde gerçek dil, bölüm, hamle, metin boyutu ve kontrast durumu beklenen değerlerle karşılaştırılır. İki cihazın durumu ve sonuçları ayrı kaydedilir.
 
 ## Görüntüler ve elle incelenecek noktalar
 

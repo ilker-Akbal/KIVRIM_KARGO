@@ -57,6 +57,16 @@ func _marker(label: String, data := {}) -> void:
 	var output := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	data.label = label
 	data.checks = checks
+	if label != "failed":
+		var version := Engine.get_version_info()
+		data.engine = "%d.%d.%d" % [version.major, version.minor, version.patch]
+		data.renderer = RenderingServer.get_current_rendering_method()
+		data.level = ui.game.level.id
+		data.moves = ui.game.moves
+		data.language = ui.words.language
+		data.text_size = ui.ink.text_size
+		data.contrast = ui.ink.high_contrast
+		data.earned = ui.profile.earned
 	output.store_string(JSON.stringify(data))
 	output.close()
 	DirAccess.rename_absolute(path + ".tmp", path)
@@ -177,7 +187,8 @@ func _first_win(save: String) -> void:
 	await _tap("right")
 	await get_tree().create_timer(1.5).timeout
 	if _check(ui.page == "win" and ui.game.moves == 1 and ui.profile.earned == 1
-			and FileAccess.file_exists(save) and FileAccess.file_exists(save + ".bak"), "award and save"):
+			and FileAccess.file_exists(save) and FileAccess.file_exists(save + ".bak")
+			and FileAccess.get_sha256(save) == FileAccess.get_sha256(save + ".bak"), "award and save"):
 		_marker("saved")
 
 

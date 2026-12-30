@@ -5,18 +5,18 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')][string] $Version = '0.7.0',
     [ValidatePattern('^rc[1-9]\d*$')][string] $Candidate,
-    [ValidatePattern('^\d+\.\d+\.\d+$')][string] $PreviousVersion,
+    [ValidatePattern('^\d+\.\d+\.\d+(-rc[1-9]\d*)?$')][string] $PreviousVersion,
     [string] $Godot = 'Godot_v4.7.2-stable_win64.exe',
     [string] $ReferenceDirectory
 )
 $ErrorActionPreference = 'Stop'
 $build = Join-Path (Split-Path -Parent $PSScriptRoot) 'build'
-if (!$Candidate -and $Version -eq '0.7.0') { $Candidate = 'rc1' }
+if (!$Candidate -and $Version -eq '0.7.0') { $Candidate = 'rc2' }
 $suffix = if ($Candidate) { "-$Candidate" } else { '' }
 $zip = Join-Path $build "KivrimKargo-Windows-x64-$Version$suffix.zip"
 if (!$ReferenceDirectory) {
     $ReferenceDirectory = Join-Path $build 'windows'
-    $archive = Join-Path $build "archive\$Version\windows"
+    $archive = Join-Path $build "archive\$Version$suffix\windows"
     if (Test-Path -LiteralPath $archive) { $ReferenceDirectory = $archive }
 }
 $runtime = (Get-Command -CommandType Application $Godot).Source
@@ -89,8 +89,8 @@ try {
             $prior = Join-Path $build "archive\$PreviousVersion\windows"
             $program = Join-Path $prior 'KivrimKargo.exe'
             $payload = Join-Path $prior 'KivrimKargo.pck'
-            $expected = $PreviousVersion
-            Write-Host "Checking a save created in $expected, loading in $Version."
+            $expected = $PreviousVersion -replace '-rc\d+$', ''
+            Write-Host "Checking a save created in $PreviousVersion, loading in $Version$suffix."
         }
         Invoke-KivrimWindow "exe-$stage" $program @('--quit-after', '4',
             '--write-movie', (Join-Path $run "exe-$stage.png"))

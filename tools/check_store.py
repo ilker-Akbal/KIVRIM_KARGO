@@ -15,7 +15,7 @@ PHONE = ("preview", "chain", "target", "fold", "routes", "station", "album", "re
 
 
 def stage_listing():
-    dest = ROOT / "build/play/0.7.0-rc1"
+    dest = ROOT / "build/play/0.7.0-rc2"
     files = {Path("icon.png"): BRAND / "play-512.png", Path("feature.png"): STORE / "feature.png"}
     for lang in ("tr", "en"):
         for n, name in enumerate(PHONE, 1):

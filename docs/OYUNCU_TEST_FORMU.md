@@ -1,4 +1,4 @@
-# KIVRIM KARGO · Oyuncu gözlem fişi · RC1
+# KIVRIM KARGO · Oyuncu gözlem fişi · RC2
 
 **HUMAN PLAYTEST NOT TESTED.** Bu boş formu gönüllünün izniyle doldurun. Ad, iletişim bilgisi, ekran kaydı veya kişisel kayıt dosyası istemeyin. Oyuncu istediği anda bırakabilir.
 
@@ -6,7 +6,7 @@
 
 **Metin boyutu** _____   **Kontrast** _____   **Hareket** _____   **Ses** _____
 
-[Yerel test APK’sı](../build/android/KivrimKargo-debug.apk) · sürüm 0.7.0 (7) · [SHA-256](../build/SHA256-0.7.0-rc1.txt). Kişisel oyun kaydı bulunmayan ayrı bir test cihazı kullanın. [İki oturumluk plandaki](OYUNCU_TEST_PLANI.md) 107 ve 161 teslimatlı örnekler [ilk](../tests/fixtures/profile-v4-107.json) ve [ikinci](../tests/fixtures/profile-v5-161.json) oturum içindir. APK’da hazır oyuncu kaydı yoktur. Gözlemci, her oturum için yalnızca boş ve ayrı bir Android test ortamında [hazırlık betiğini](../tools/playtest.py) kullanabilir. Normal oyunda ilerleyerek açılan bölümler de kullanılabilir.
+[Yerel test APK’sı](../build/android/KivrimKargo-debug.apk) · sürüm 0.7.0 (8) · [SHA-256](../build/SHA256-0.7.0-rc2.txt). Kişisel oyun kaydı bulunmayan ayrı bir test cihazı kullanın. [İki oturumluk plandaki](OYUNCU_TEST_PLANI.md) 107 ve 161 teslimatlı örnekler [ilk](../tests/fixtures/profile-v4-107.json) ve [ikinci](../tests/fixtures/profile-v5-161.json) oturum içindir. APK’da hazır oyuncu kaydı yoktur. Gözlemci, her oturum için yalnızca boş ve ayrı bir Android test ortamında [hazırlık betiğini](../tools/playtest.py) kullanabilir. Normal oyunda ilerleyerek açılan bölümler de kullanılabilir.
 
 Örnek hazırlık komutunu yalnızca oyun hiç kurulmamış, izinli bir test cihazında çalıştırın. İkinci oturum için başka bir boş test ortamında `--completed 161` kullanın. Mevcut kurulumda araç durur. Oyuncunun uygulamasını kaldırmayın veya verisini silmeyin.
 

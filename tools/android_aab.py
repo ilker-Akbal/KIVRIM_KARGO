@@ -11,8 +11,8 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 from android_verify import (
-    AGP, ROOT, SCRATCH, OUT, SDK, CODE, PACKAGE, VERSION, SECRET_PREFIX, PASS_ENV,
-    bundletool, certificate_digest, check, run, upload_pin, verify,
+    AGP, ROOT, SCRATCH, OUT, SDK, CODE, PACKAGE, VERSION, CANDIDATE, TEST_NAME, SECRET_PREFIX, PASS_ENV,
+    LAB_ENTRIES, bundletool, certificate_digest, check, run, upload_pin, verify,
 )
 
 TEMPLATE = ROOT / "android/build"
@@ -21,14 +21,44 @@ CONFIG = TEMPLATE / "config.gradle"
 PREFIX = SECRET_PREFIX + "RELEASE_"
 
 
+def artifact_names(test_only):
+    stem = f"KivrimKargo-{VERSION}-{CANDIDATE}" + ("-TEST-ONLY" if test_only else "")
+    suffixes = (".aab", "-universal.apk", "-checks.json") if test_only else (".aab", "-checks.json")
+    return tuple(stem + suffix for suffix in suffixes)
+
+
+def check_destinations(names):
+    check(not any(os.path.lexists(OUT / name) for name in names),
+          "Candidate output already exists. Preserve the verified files before rebuilding.")
+
+
+def install_outputs(staging, names):
+    """Link complete files on the same volume. Never replace an older artifact."""
+    check_destinations(names)
+    created = []
+    try:
+        for name in names:
+            source, target = staging / name, OUT / name
+            target.hardlink_to(source)
+            created.append((source, target))
+    except OSError:
+        for source, target in reversed(created):
+            if target.is_file() and not target.is_symlink() and target.samefile(source):
+                target.unlink()
+        raise RuntimeError("Candidate collision or output error. No previous file was replaced.") from None
+
+
 def release_credentials():
     path, alias, password = (os.environ.get(PREFIX + name) for name in ("PATH", "USER", "PASSWORD"))
     check(path and alias and password, "RELEASE SIGNING BLOCKED: missing upload credentials")
     upload_pin()
     key = Path(path)
-    check(key.is_absolute() and key.is_file() and not key.resolve().is_relative_to(ROOT)
-          and key.name.lower() != "debug.keystore" and re.fullmatch(r"[\w][\w. -]*", alias),
-          "RELEASE SIGNING BLOCKED: use an external upload key and a valid alias")
+    check(key.is_absolute() and not path.startswith(("\\\\", "//")) and key.is_file()
+          and re.fullmatch(r"[\w][\w. -]*", alias), "RELEASE SIGNING BLOCKED: invalid path or alias")
+    for candidate in (key, key.resolve()):
+        check(not candidate.is_relative_to(ROOT) and candidate.name.lower() != "debug.keystore"
+              and not any(os.path.lexists(p / ".git") for p in candidate.parents),
+              "RELEASE SIGNING BLOCKED: keep the dedicated upload key outside Git working trees")
     cert = run("keytool", "-J-Duser.language=en", "-list", "-v", "-keystore", key,
                "-alias", alias, "-storepass:env", PASS_ENV, extra_env={PASS_ENV: password})
     check("Entry type: PrivateKeyEntry" in cert, "RELEASE SIGNING BLOCKED: private key missing")
@@ -49,8 +79,8 @@ def validate_preset():
                 'gradle_build/compress_native_libraries=false', f'package/unique_name="{PACKAGE}"',
                 f'version/name="{VERSION}"', f'version/code={CODE}'}
     check(required <= lines, "Android AAB preset mismatch")
-    for kind in ("benchmark", "gallery", "empty", "store"):
-        check(not any(ROOT.glob(f"kivrim_{kind}.*")), "Temporary laboratory or store scene detected")
+    for entry in LAB_ENTRIES:
+        check(not any(ROOT.glob(f"{entry}.*")), "Temporary laboratory or store scene detected")
 
 
 @contextmanager
@@ -116,7 +146,7 @@ def sign(unsigned, signed, private_dir, test_only):
         run("keytool", "-genkeypair", "-noprompt", "-storetype", "PKCS12",
             "-keystore", key, "-storepass:env", PASS_ENV, "-alias", alias,
             "-keyalg", "RSA", "-keysize", "3072", "-validity", "365",
-            "-dname", "CN=KIVRIM KARGO TEST ONLY", extra_env={PASS_ENV: password})
+            "-dname", f"CN={TEST_NAME}", extra_env={PASS_ENV: password})
     else:
         key, alias, password = release_credentials()
     run("jarsigner", "-keystore", key, "-storepass:env", PASS_ENV, "-keypass:env", PASS_ENV,
@@ -141,13 +171,14 @@ def sign(unsigned, signed, private_dir, test_only):
 def build(godot, test_only):
     if not test_only:
         release_credentials()
+    names = artifact_names(test_only)
+    check_destinations(names)
     bundletool()
-    name = f"KivrimKargo-{VERSION}" + ("-TEST-ONLY" if test_only else "")
     OUT.mkdir(parents=True, exist_ok=True)
     SCRATCH.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=SCRATCH) as staging:
         unsigned = Path(staging) / "unsigned.aab"
-        signed = Path(staging) / (name + ".aab")
+        signed = Path(staging) / names[0]
         export_unsigned(godot, unsigned)
         print("Godot export and template restoration verified.", flush=True)
         with TemporaryDirectory(prefix="kivrim-sign-") as temp:
@@ -155,12 +186,10 @@ def build(godot, test_only):
             apk = sign(unsigned, signed, Path(temp), test_only)
         check(not Path(temp).exists(), "Private temporary directory cleanup failed")
         result = verify(signed, apk, test_only)
-        report = signed.with_name(name + "-checks.json")
+        report = Path(staging) / names[-1]
         report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf8")
-        for path in (signed, apk, report):
-            if path:
-                path.replace(OUT / path.name)
-        print(f"Verified {name} — {result['aab']['bytes']} bytes. See {report.name}")
+        install_outputs(Path(staging), names)
+        print(f"Verified {signed.name} — {result['aab']['bytes']} bytes. See {report.name}")
 
 
 if __name__ == "__main__":
@@ -168,9 +197,14 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--test-only", action="store_true", help="Disposable key and universal test APK")
     mode.add_argument("--release", action="store_true", help="Use externally provisioned upload credentials")
+    mode.add_argument("--check-upload-key", action="store_true", help="Verify a pinned private entry without building")
     parser.add_argument("--godot", default="Godot_v4.7.2-stable_win64_console.exe")
     args = parser.parse_args()
     try:
-        build(args.godot, args.test_only)
+        if args.check_upload_key:
+            release_credentials()
+            print("Private entry and trusted upload fingerprint match. No build or upload performed.")
+        else:
+            build(args.godot, args.test_only)
     except RuntimeError as exc:
         raise SystemExit(str(exc)) from None

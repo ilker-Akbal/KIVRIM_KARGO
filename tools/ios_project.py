@@ -8,8 +8,8 @@ import platform
 import plistlib
 import re
 import shutil
-import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 import zipfile
 
 from ios_simulator import CheckError, check, run, screenshot_size, simulate, write_report
@@ -45,29 +45,66 @@ def validate():
         check(screenshot_size(path) == (1024, 1024), "Check opaque iOS icon")
     project = (ROOT / "project.godot").read_text(encoding="utf-8")
     for setting in ('window/handheld/orientation=1', f'config/version="{VERSION}"',
+                    'renderer/rendering_method="gl_compatibility"',
                     'renderer/rendering_method.mobile="gl_compatibility"',
                     'run/main_scene="res://scenes/main.tscn"'):
         check(setting in project, "Missing " + setting)
     print(f"PASS local inputs: iPhone + iPad, portrait, Compatibility, {VERSION} ({BUILD}), opaque icon")
 
 
+def bind_scheme(pbx, scheme, name):
+    """Reconnect dangling IDs in one exported app scheme, never guess among targets."""
+    native = re.findall(
+        r'(?ms)^\s*([0-9A-F]{24})\s*(?:/\*[^\n]*?\*/\s*)?=\s*\{\s*isa\s*=\s*PBXNativeTarget;'
+        r'(.*?)^\s*\};', pbx)
+    targets = [identifier for identifier, body in native
+               if re.search(r'(?m)^\s*name\s*=\s*"' + re.escape(name) + r'"\s*;', body)
+               and 'productType = "com.apple.product-type.application";' in body]
+    check(len(targets) == 1, "Missing or ambiguous Xcode app target")
+    root = ET.fromstring(scheme)
+    check(root.find("./BuildAction//BuildableReference") is not None, "Missing scheme build action")
+    changes = 0
+    for ref in root.iter("BuildableReference"):
+        check(ref.get("BlueprintName") == name and ref.get("BuildableName") == name + ".app"
+              and ref.get("ReferencedContainer") == f"container:{name}.xcodeproj",
+              "Unexpected scheme product or container")
+        old = ref.get("BlueprintIdentifier", "")
+        if old == targets[0]:
+            continue
+        check(re.fullmatch("[0-9A-F]{24}", old) and old not in pbx, "Conflicting Xcode scheme reference")
+        ref.set("BlueprintIdentifier", targets[0])
+        changes += 1
+    if not changes:
+        return scheme, 0
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True), changes
+
+
 def validate_template(template):
     check(template.is_file(), "BLOCKED: matching ios.zip required")
     with zipfile.ZipFile(template) as archive:
-        check("godot_apple_embedded.xcodeproj/project.pbxproj" in archive.namelist(), "Missing Xcode template")
+        prefix = "godot_apple_embedded.xcodeproj/"
+        pbx = archive.read(prefix + "project.pbxproj").decode("utf-8")
+        scheme = archive.read(prefix + "xcshareddata/xcschemes/godot_apple_embedded.xcscheme")
+        fixed, changes = bind_scheme(pbx, scheme, "$binary")
+        check(bind_scheme(pbx, fixed, "$binary")[1] == 0, "Scheme repair is not stable")
+        print("Template scheme references requiring rebinding:", changes)
         for kind in ("debug", "release"):
             path = f"libgodot.ios.{kind}.xcframework/Info.plist"
             libs = plistlib.loads(archive.read(path))["AvailableLibraries"]
             for variant in (None, "simulator"):
                 check(any(lib.get("SupportedPlatform") == "ios" and
                           lib.get("SupportedPlatformVariant") == variant and
-                          "arm64" in lib["SupportedArchitectures"] for lib in libs),
+                          "arm64" in lib["SupportedArchitectures"] and
+                          archive.getinfo("/".join((path.rsplit("/", 1)[0], lib["LibraryIdentifier"],
+                                                    lib["LibraryPath"]))).file_size > 0 for lib in libs),
                       f"Missing {kind} arm64 slices")
     print("PASS template metadata: arm64 iOS and arm64 simulator, debug and release")
+    return changes
 
 
 def identities():
-    # Strip both values before launching any child. Never print them or use CLI arguments.
+    # Keep these out of the child environment and logs. Only simctl commands
+    # need the bundle identifier as an argument to address the installed app.
     team = os.environ.pop("KK_APPLE_TEAM_ID", "")
     bundle = os.environ.pop("KK_IOS_BUNDLE_ID", "")
     check(re.fullmatch("[A-Z0-9]{10}", team) and
@@ -136,23 +173,65 @@ def privacy_summary(app):
             "manual_review": "Check actual use and SDK manifests before signing"}
 
 
-def build(out, godot, team, bundle, probe=False):
+def godot_version(text):
+    check(re.fullmatch(r"4\.7\.2\.stable\.official\.ed1daf0[0-9a-f]*", text),
+          "BLOCKED: use official Godot 4.7.2 stable")
+    return text
+
+
+def exported_project(out, evidence):
+    project = out / f"{APP_NAME}.xcodeproj"
+    definition = project / "project.pbxproj"
+    scheme = project / "xcshareddata/xcschemes" / f"{APP_NAME}.xcscheme"
+    check(definition.is_file() and scheme.is_file(), "Missing Xcode project or shared scheme")
+    for path in (out / f"{APP_NAME}.pck", out / f"{APP_NAME}.xcframework/Info.plist",
+                 out / APP_NAME / f"{APP_NAME}-Info.plist", out / "PrivacyInfo.xcprivacy"):
+        check(path.is_file() and path.stat().st_size > 0, f"Missing generated {path.name}")
+    pbx = definition.read_text(encoding="utf-8")
+    fixed, changes = bind_scheme(pbx, scheme.read_bytes(), APP_NAME)
+    if changes:
+        # Only the disposable generated project. The template and checkout stay intact.
+        scheme.write_bytes(fixed)
+    check(bind_scheme(pbx, scheme.read_bytes(), APP_NAME)[1] == 0, "Scheme still has dangling references")
+    evidence["scheme_references_repaired"] = changes
+    info = json.loads(run("Xcode project", "xcodebuild", "-list", "-json", "-project", project))["project"]
+    check(APP_NAME in info["schemes"] and APP_NAME in info["targets"] and "Debug" in info["configurations"],
+          "Missing Xcode scheme, app target or Debug configuration")
+    return project
+
+
+def simulator_settings(rows, team, bundle):
+    matched = [row["buildSettings"] for row in rows if row.get("target") == APP_NAME]
+    check(len(matched) == 1, "Expected one resolved Xcode app target")
+    settings = matched[0]
+    check(settings.get("PRODUCT_BUNDLE_IDENTIFIER") == bundle and settings.get("DEVELOPMENT_TEAM") == team,
+          "Xcode identity differs from the supplied Apple identifiers")
+    check(settings.get("PLATFORM_NAME") == "iphonesimulator" and settings.get("CONFIGURATION") == "Debug"
+          and settings.get("CODE_SIGNING_ALLOWED") == "NO" and settings.get("CODE_SIGNING_REQUIRED") == "NO"
+          and settings.get("WRAPPER_EXTENSION") == "app" and "arm64" in settings.get("ARCHS", "").split(),
+          "Expected an unsigned Debug arm64 simulator target")
+
+
+def build(out, godot, team, bundle, evidence, probe=False):
     out.mkdir()
     with tempfile.TemporaryDirectory(dir=out, prefix="input-") as temp:
         source = Path(temp)
         stage(source, team, bundle, probe)
         base = [godot, "--headless", "--path", source]
         run("Godot import", *base, "--import", timeout=180)
+        evidence["import"] = "PASS"
         # The export preset stops after project generation. No IPA is created.
         run("Godot iOS export", *base, "--export-debug", "iOS", out / f"{APP_NAME}.ipa", timeout=300)
-    project = out / f"{APP_NAME}.xcodeproj"
-    check((project / "project.pbxproj").is_file(), "Missing Xcode project")
-    info = json.loads(run("Xcode project", "xcodebuild", "-list", "-json", "-project", project))["project"]
-    check(APP_NAME in info["schemes"] and APP_NAME in info["targets"], "Unexpected scheme or target")
-    run("Xcode simulator build", "xcodebuild", "-project", project, "-scheme", APP_NAME,
-        "-configuration", "Debug", "-destination", "generic/platform=iOS Simulator",
-        "-sdk", "iphonesimulator", "-derivedDataPath", out / "DerivedData",
-        "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "-quiet", "build", timeout=900)
+    project = exported_project(out, evidence)
+    evidence["project"] = "PASS"
+    xcode = ["xcodebuild", "-project", project, "-scheme", APP_NAME, "-configuration", "Debug",
+             "-destination", "generic/platform=iOS Simulator", "-sdk", "iphonesimulator",
+             "-derivedDataPath", out / "DerivedData", "ARCHS=arm64",
+             "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO"]
+    settings = json.loads(run("Xcode settings", *xcode, "-showBuildSettings", "-json"))
+    simulator_settings(settings, team, bundle)
+    evidence["resolved_target"] = "PASS"
+    run("Xcode simulator build", *xcode, "-quiet", "build", timeout=900)
     apps = list(out.glob("DerivedData/Build/Products/Debug-iphonesimulator/*.app"))
     check(len(apps) == 1, "Missing simulator app")
     app = apps[0]
@@ -164,7 +243,13 @@ def build(out, godot, team, bundle, probe=False):
     check(int(props.get("MinimumOSVersion", "0").split(".")[0]) >= 13, "Minimum iOS target below 13")
     check("UIInterfaceOrientationPortrait" in props.get("UISupportedInterfaceOrientations", []),
           "Portrait unavailable in simulator app")
-    check((app / props["CFBundleExecutable"]).is_file(), "Missing executable")
+    executable = app / props["CFBundleExecutable"]
+    check(executable.is_file() and executable.parent == app, "Missing executable")
+    check("arm64" in run("Simulator architecture", "xcrun", "lipo", "-archs", executable).split(),
+          "Simulator app lacks arm64 code")
+    check((app / f"{APP_NAME}.pck").read_bytes() == (out / f"{APP_NAME}.pck").read_bytes(),
+          "Simulator app and exported PCK differ")
+    evidence["app"] = "PASS unsigned simulator"
     return app
 
 
@@ -181,14 +266,17 @@ def execute(args, out, report):
         report["status"] = "Preflight only"
         return
     godot = os.environ.get("GODOT", "godot")
-    check(shutil.which(godot) and run("Godot", godot, "--version").startswith(TEMPLATES + "."),
-          "BLOCKED: use Godot 4.7.2 stable")
-    validate_template(Path.home() / "Library/Application Support/Godot/export_templates" / TEMPLATES / "ios.zip")
-    app = build(out / "game", godot, team, bundle)
+    check(shutil.which(godot), "BLOCKED: Godot not installed")
+    report["tools"]["Godot"] = godot_version(run("Godot", godot, "--version"))
+    template = Path.home() / "Library/Application Support/Godot/export_templates" / TEMPLATES / "ios.zip"
+    report["template_unresolved_refs"] = validate_template(template)
+    report["game"] = {}
+    app = build(out / "game", godot, team, bundle, report["game"])
     report["build"] = "PASS unsigned simulator"
     report["privacy"] = privacy_summary(app)
     if args.simulate:
-        probe = build(out / "probe", godot, team, bundle, True)
+        report["probe"] = {}
+        probe = build(out / "probe", godot, team, bundle, report["probe"], True)
         simulate(app, probe, bundle, out / "evidence", report)
     report["status"] = "PASS simulator checks" if args.simulate else "PASS build only"
 
@@ -202,8 +290,9 @@ def main():
     args = parser.parse_args()
     if args.simulate and not args.build:
         parser.error("--simulate requires --build")
-    report = {"status": "NOT TESTED", "version": VERSION, "build_number": BUILD,
-              "build": "NOT TESTED", "signing": "NOT TESTED", "devices": {}}
+    report = {"status": "NOT TESTED", "version": VERSION, "build_number": BUILD, "candidate": "rc2",
+              "build": "NOT TESTED", "signing": "NOT TESTED",
+              "devices": {name: {"status": "NOT TESTED"} for name in ("iphone", "ipad")}}
     out = None
     if args.preflight or args.build:
         work = ROOT / "build/ios"

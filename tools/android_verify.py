@@ -14,11 +14,15 @@ from zipfile import ZipFile, ZIP_STORED
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRATCH = ROOT / "build/scratch/phase7/android"
+SCRATCH = ROOT / "build/scratch/phase8/android"
 OUT = ROOT / "build/android"
 PACKAGE = "com.kivrimkargo.game"
 VERSION = "0.7.0"
-CODE = 7
+CODE = 8
+CANDIDATE = "rc2"
+TEST_NAME = "KIVRIM KARGO TEST ONLY"
+LAB_ENTRIES = ("kivrim_empty", "kivrim_benchmark", "kivrim_gallery", "kivrim_store",
+               "kivrim_control", "ios_smoke")
 AGP = "8.10.1"
 ABIS = {"arm64-v8a": (2, 183), "x86_64": (2, 62), "armeabi-v7a": (1, 40)}
 BUNDLETOOL = "1.18.3"
@@ -40,17 +44,21 @@ def check(condition, message):
 
 def upload_pin():
     """The expected public fingerprint must come from a separate trusted source."""
-    pin = os.environ.get(PIN_ENV, "").strip().replace(":", "").lower()
-    check(re.fullmatch("[0-9a-f]{64}", pin), "RELEASE SIGNING BLOCKED: missing trusted upload fingerprint")
-    return pin
+    pin = os.environ.get(PIN_ENV, "").strip().lower()
+    check(re.fullmatch(r"[0-9a-f]{64}|(?:[0-9a-f]{2}:){31}[0-9a-f]{2}", pin),
+          "RELEASE SIGNING BLOCKED: missing or malformed trusted upload fingerprint")
+    return pin.replace(":", "")
 
 
 def certificate_digest(text, test_only):
     """Read the leaf of the single signer, never echo keytool's certificate dump."""
-    first = re.search(r"SHA256:\s*([A-Fa-f0-9:]{95})\s", text + "\n")
+    first = re.search(r"(?im)^\s*SHA256:\s*((?:[a-f0-9]{2}:){31}[a-f0-9]{2})\s*$", text)
     check(first and not re.search(r"(?im)^\s*Signer #2:", text), "invalid signer inventory")
     check("android debug" not in text.lower() and ("test only" in text.lower()) == test_only,
           "incorrect signing certificate class")
+    if test_only:
+        check(re.search(rf"(?m)^Owner:\s*CN={re.escape(TEST_NAME)}\s*$", text),
+              "unexpected TEST ONLY certificate subject")
     fingerprint = first[1].replace(":", "").lower()
     check(re.fullmatch("[0-9a-f]{64}", fingerprint), "invalid certificate digest")
     if not test_only:
@@ -60,9 +68,9 @@ def certificate_digest(text, test_only):
 
 def run(program, *args, extra_env=None, include_stderr=False):
     """Keep release credentials away from Godot, Gradle, logs and diagnostics."""
-    excluded = {PIN_ENV, PASS_ENV, "JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"}
+    excluded = {"JAVA_TOOL_OPTIONS", "JDK_JAVA_OPTIONS", "_JAVA_OPTIONS"}
     env = {k: v for k, v in os.environ.items()
-           if not k.upper().startswith(SECRET_PREFIX) and k.upper() not in excluded}
+           if not k.upper().startswith((SECRET_PREFIX, "KIVRIM_")) and k.upper() not in excluded}
     env.update(extra_env or {})
     try:
         result = subprocess.run([program, *args], capture_output=True, stdin=subprocess.DEVNULL,
@@ -221,7 +229,8 @@ def inspect_zip(path, debug=False):
         check(z.testzip() is None and len(z.namelist()) == len(set(z.namelist())), "ZIP integrity")
         for item in z.infolist():
             name = item.filename
-            check(not re.search(r"(?i)(^|/assets/|^assets/)(tests?|tools|docs|build|public|\.github)/|kivrim_(empty|benchmark|gallery|store)|"
+            check(not any(entry in name.lower() for entry in LAB_ENTRIES)
+                  and not re.search(r"(?i)(^|/assets/|^assets/)(tests?|tools|docs|build|public|\.github)/|"
                                 r"\.(jks|keystore|p12|pfx|pem|p8|key|mobileprovision)$|export_credentials\.cfg|profile\.json", name),
                   "test or private files in package")
             if name.endswith("/app-metadata.properties"):
@@ -309,9 +318,13 @@ def inspect_apk(path, debug=False, test_only=False):
     sign = run("java", "-Duser.language=en", "-jar", BT / "lib/apksigner.jar",
                "verify", "--print-certs", path)
     fingerprint = re.findall(r"certificate SHA-256 digest: ([A-Fa-f0-9]{64})", sign)
-    check(len(fingerprint) == 1 and ("TEST ONLY" in sign) == test_only, "APK signer mismatch")
+    check(len(fingerprint) == 1 and ("test only" in sign.lower()) == test_only, "APK signer mismatch")
+    if test_only:
+        check(re.search(rf"(?m)^Signer #1 certificate DN:\s*CN={re.escape(TEST_NAME)}\s*$", sign),
+              "unexpected TEST ONLY APK signer")
     if not debug and not test_only:
-        check(fingerprint[0].lower() == upload_pin(), "APK upload certificate mismatch")
+        check("android debug" not in sign.lower() and fingerprint[0].lower() == upload_pin(),
+              "APK upload certificate mismatch")
     align = BT / ("zipalign.exe" if os.name == "nt" else "zipalign")
     run(align, "-c", "-P", "16", "4", path)
     report = inspect_zip(path, debug)
@@ -328,7 +341,7 @@ def verify(bundle=None, apk=None, test_only=False, debug=False):
             check(("TEST-ONLY" in path.name.upper()) == test_only, "test package naming mismatch")
     if not test_only and not debug:
         upload_pin()
-    report = {"package": PACKAGE, "version": VERSION, "code": CODE, "min_sdk": 24,
+    report = {"package": PACKAGE, "version": VERSION, "code": CODE, "candidate": CANDIDATE, "min_sdk": 24,
               "target_sdk": 36, "compile_sdk": 36, "permissions": []}
     if bundle:
         report["aab"] = inspect_aab(bundle, test_only)

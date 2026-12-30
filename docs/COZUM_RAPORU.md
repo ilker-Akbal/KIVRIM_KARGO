@@ -1,4 +1,4 @@
-# KIVRIM KARGO · v0.7.0-rc1 · Çözüm ve karar analizi
+# KIVRIM KARGO · v0.7.0-rc2 · Çözüm ve karar analizi
 
 Godot 4.7.2-stable (official) ile 162/162 bölüm doğrulandı. BFS toplam 34204 ayrı durum inceledi.
 Her bölümden bir en kısa çözüm seçildi ve bu çözümler gerçek oyun kodunda

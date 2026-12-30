@@ -1,24 +1,30 @@
 # KIVRIM KARGO · Gizlilik, izinler ve içerik · 0.7.0
 
-**16 Aralık 2026 · PARTIAL.** Gizlilik ve destek metinlerinin güncel kopyaları aşağıdaki dört HTML dosyasında. Yerel HTTP kontrolleri tamamlandı. Site yayımlanmadı ve mağazalara beyanda bulunulmadı.
+**30 Aralık 2026 · RC2 · PARTIAL.** Gizlilik ve destek metinlerinin güncel kopyaları aşağıdaki dört HTML dosyasında. RC1’den bu yana içerik değişmedi. Site yayımlanmadı ve mağazalara beyanda bulunulmadı.
 
 | Sayfa | Türkçe | English | Yayın durumu |
 |---|---|---|---|
 | Gizlilik | [Gizlilik politikası](../public/tr/privacy/index.html) | [Privacy policy](../public/en/privacy/index.html) | PUBLIC PRIVACY URL BLOCKED |
 | Destek | [Oyuncu desteği](../public/tr/support/index.html) | [Player support](../public/en/support/index.html) | PUBLIC SUPPORT URL BLOCKED |
 
-**IN-APP PUBLIC PRIVACY LINK BLOCKED.** Gerçek adres doğrulanmadığından uygulamaya harici bağlantı eklenmedi. [Ayarlar → Gizlilik](../scripts/ui/menus.gd) çevrim dışı çalışır. Android API 34 emülatöründe 0.7.0 sürümüyle [Türkçe ve İngilizce özet](../scripts/ui/strings.gd) doğrulandı. Özetin içerik tarihi 15 Aralık, HTML taslaklarının tarihi 16 Aralık 2026.
+**IN-APP PUBLIC PRIVACY LINK BLOCKED.** Gerçek adres doğrulanmadığından uygulamaya harici bağlantı eklenmedi. [Ayarlar → Gizlilik](../scripts/ui/menus.gd) çevrim dışı çalışır. RC2’de Android API 36 emülatöründe [Türkçe](ekranlar/v8/privacyTR.png) ve [İngilizce](ekranlar/v8/privacyEN.png) ekranları açıldı. Özetin içerik tarihi 15 Aralık, HTML taslaklarının tarihi 16 Aralık 2026.
 
 ### Yayımdan önce
 
 1. Yayıncının doğrulanmış adı, destek e-postası, gizlilik iletişimi ve yürürlük tarihini her iki dile ekleyin. Destek talepleri ve barındırma günlükleri için uygulanacak veri işleme ve saklama koşullarını gerçek hizmete göre açıklayın. Kişisel kayıt dosyası talep etmeyin.
 2. Sayfalarda doğrulanmış Android ve Windows davranışı anlatılıyor. iOS desteği duyurulmadan önce gerçek paketteki silme, yedekleme ve izinleri ekleyin.
-3. Yayıncı onayından sonra yalnız `public/` içeriğini statik barındırmaya alın. Her dilde gizlilik ve destek sayfasının giriş gerektirmeden açıldığını ve bağlantıların aynı dili koruduğunu sınayın. [Mağaza alanlarına](MAGAZA_METINLERI.md) gerçek URL’leri girin. Yerel deneme adresi kullanmayın.
+3. Yayıncı onayından sonra [barındırma hazırlığını](MAGAZA_EKSIKLERI.md) uygulayın. Her dilde gizlilik ve destek sayfasının giriş gerektirmeden açıldığını ve bağlantıların aynı dili koruduğunu sınayın. [Mağaza alanlarına](MAGAZA_METINLERI.md) gerçek URL’leri girin. Yerel deneme adresi kullanmayın.
 4. Doğrulanmış politika adresiyle isteğe bağlı uygulama bağlantısını ekleyin. İnternetsizken yine yerel metin açılmalı. Dil yönlendirmesi ve hata davranışını ayrıca sınayın.
 
-## Yerel web kontrolü · PASS
+## Yerel web kontrolü
 
-[Denetim betiği](../tools/check_public.py) yalnız `127.0.0.1` üzerinde geçici bir sunucu başlatır ve çıkarken kapatır. Python ortamında Playwright 1.57.0 ve tarayıcıları kurulu olmalı. Proje kökünde `python -B tools/check_public.py --all` üç motoru çalıştırır. `--all` olmadan Chromium çalışır.
+**RC2 statik denetimi · PASS.** `python -B tools/check_public.py --static` iki dilde yerel gezinmeyi, sayfa kaynaklarını, Android kimliği ve yedek açıklamalarını denetledi. İki dilin menüleri kendi gizlilik ve destek sayfalarını açıyor. Dil seçici aynı konunun karşı dildeki sayfasına gidiyor.
+
+**RC2 yerel HTTP · PASS.** Tarayıcıdan bağımsız olarak geçici yerel sunucu üzerinden dört sayfa, CSS ve SVG istendi. Altı yanıt da 200 döndü. MIME türleri doğru, gövdeler önizleme ZIP’indeki karşılıklarıyla aynıydı. `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` ve `Permissions-Policy` başlıkları altı yanıtta da kontrol edildi. Sunucu kapatıldı.
+
+**SUPPORT CONTACT BLOCKED · PUBLIC URL BLOCKED.** Yayıncı, destek ve gizlilik kanalları ile herkese açık adresler eksik. `--require-metadata` bu nedenle 2 koduyla durdu. [Yayın öncesi kontrol listesi](MAGAZA_EKSIKLERI.md) her alanın hangi sayfada beklendiğini ve yerel önizleme arşivini açıklar.
+
+[Denetim betiği](../tools/check_public.py) tarayıcı kipinde yalnız `127.0.0.1` üzerinde geçici bir sunucu başlatır ve çıkarken kapatır. Python ortamında Playwright 1.57.0 ve tarayıcıları kurulu olmalı. Proje kökünde `python -B tools/check_public.py --all` üç motoru çalıştırır. Parametresiz çalıştırıldığında Chromium kullanılır. 30 Aralık 2026’da RC2 ile üç motor da yeniden çalıştırıldı. Tablodaki RC1 sonuçları her üçünde de tekrarlandı.
 
 | Motor | HTTP sayfası | Yerleşim | Bağlantı | En düşük ölçülen metin kontrastı |
 |---|---:|---:|---:|---:|
@@ -44,11 +50,11 @@
 
 **Kayıt silme.** [Profil kodu](../scripts/services/profile.gd) ana dosyayı okuyamazsa aynı dizindeki `profile.json.bak` kopyasını dener. Yalnız ana dosyayı silmek ilerlemeyi sıfırlamayabilir. Windows için [Godot’un varsayılan kullanıcı dizini](https://docs.godotengine.org/en/stable/tutorials/io/data_paths.html) ve proje adı esas alındı. HTML’de ana dosya, yedek ve iki geçici ad açıkça yazılı. Android’de [uygulama verilerini temizlemek](https://support.google.com/android/answer/7431795?hl=en) kayıt ve yedeği kaldırır. Önbellek ayrı tutulur. Gerçek kullanıcı kaydına dokunulmadı.
 
-### Android izin raporu
+### Android izin raporu · RC1 karşılaştırma verisi
 
-Başlangıçta `1d96730` kaynakları, önceki APK ve test AAB’si incelendi. Eski `build/android/KivrimKargo-debug.apk` SHA-256 değeri `39cf05665f58b85b57d7459097b4412ae4c33158cdd999dcf35fbf8d0aa68a0e`. Aynı ad 0.7.0 için tekrar kullanıldı. Güncel paket doğrulama sonuçları [Android yayın raporunda](ANDROID_YAYIN.md).
+RC1’de `1d96730` kaynakları, önceki APK ve test AAB’si incelendi. Aşağıdaki ölçüm RC1 öncesi başlangıç ve RC1 paketlerine aittir. Dosya adları sonraki sürümlerde tekrar kullanılabilir. RC2 paket denetimi, imza ve izin sonuçları [Android yayın raporunda](ANDROID_YAYIN.md) ayrı değerlendirilir.
 
-Tüm paketlerin kimliği `com.kivrimkargo.game`. Aşağıdaki güncel dosya adları `build/android/` klasörüne göre verilmiştir. **TEST ONLY** paketleri üretim anahtarıyla imzalanmadı.
+Tüm paketlerin kimliği `com.kivrimkargo.game`. Dosya adları ilk üretildikleri `build/android/` klasörüne göre verilmiştir. **TEST ONLY** paketleri üretim anahtarıyla imzalanmadı.
 
 | İncelenen paket | Sürüm · kod | min / hedef SDK | İstenen izin | Debug | allowBackup | DEX / sınıf |
 |---|---|---|---|---|---|---|
