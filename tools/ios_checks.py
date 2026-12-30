@@ -29,7 +29,7 @@ class Guards(unittest.TestCase):
             (app / "KivrimKargo.pck").write_bytes(b"probe")
             for accepted, contents in ((False, b"game"), (True, b"probe")):
                 (installed / "KivrimKargo.pck").write_bytes(contents)
-                delays = [CheckError("simctl install timed out after 300s"), str(installed)]
+                delays = [CheckError("simctl install timed out after 480s"), str(installed)]
                 evidence = {}
                 with patch("ios_simulator.simctl", side_effect=delays) as cli:
                     if accepted:
@@ -38,8 +38,17 @@ class Guards(unittest.TestCase):
                         with self.assertRaisesRegex(CheckError, "PCK mismatch"):
                             install(None, app, None, "probe_install", evidence)
                     self.assertTrue(evidence["probe_install_timeout"])
-                    self.assertEqual(cli.call_args_list[0].kwargs["timeout"], 300)
+                    self.assertEqual(cli.call_args_list[0].kwargs["timeout"], 480)
                     self.assertEqual(cli.call_count, 2)
+            timeout = CheckError("simctl install timed out after 480s")
+            absent = CheckError("simctl get_app_container failed (2) NSPOSIXErrorDomain, code=2")
+            with patch("ios_simulator.simctl", side_effect=[timeout, absent, "", str(installed)]):
+                install(None, app, None, "game_install", evidence)
+                self.assertEqual(evidence["game_install_attempts"], 2)
+            with patch("ios_simulator.simctl", side_effect=[timeout, absent] * 2) as cli:
+                with self.assertRaisesRegex(CheckError, "NSPOSIXErrorDomain"):
+                    install(None, app, None, "game_install", evidence)
+                self.assertEqual(cli.call_count, 4)
 
     def test_arm64_assembly_is_limited_to_simulator_debug(self):
         with tempfile.TemporaryDirectory() as name:
@@ -127,7 +136,7 @@ class Guards(unittest.TestCase):
         self.assertEqual(workflow["permissions"], {"contents": "read"})
         job = workflow["jobs"]["simulator"]
         self.assertEqual(job["runs-on"], "xcode-27")
-        self.assertEqual(job["timeout-minutes"], 45)
+        self.assertEqual(job["timeout-minutes"], 60)
         self.assertNotIn("env", job)
         actions = [s for s in job["steps"] if "uses" in s]
         self.assertEqual([s["uses"].split("@")[0] for s in actions],
@@ -273,8 +282,8 @@ class Guards(unittest.TestCase):
             out = Path(tmp)
             with self.assertRaisesRegex(CheckError, "incomplete"):
                 simulate(None, None, None, out, {"devices": {}})
-            one = json.loads((out / "iphone/report.json").read_text())
-            two = json.loads((out / "ipad/report.json").read_text())
+            one = json.loads((out / "ipad/report.json").read_text())
+            two = json.loads((out / "iphone/report.json").read_text())
             self.assertEqual(one["status"], "FAIL: ValueError")
             self.assertIn("cleanup", one)
             self.assertEqual(two["status"], "FAIL: second probe")

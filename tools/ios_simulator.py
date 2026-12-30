@@ -139,13 +139,23 @@ def install(device, app, bundle, stage, evidence):
     start = time.monotonic()
     evidence["stage"] = stage
     print(stage, "free MiB", shutil.disk_usage(app).free // (1024**2), flush=True)
-    try:
-        simctl("install", device, app, timeout=300)
-    except CheckError as error:
-        if "timed out" not in str(error):
-            raise
-        evidence[stage + "_timeout"] = True
-    installed = Path(simctl("get_app_container", device, bundle, "app"))
+    for attempt in (1, 2):
+        evidence[stage + "_attempts"] = attempt
+        timed_out = False
+        try:
+            simctl("install", device, app, timeout=480)
+        except CheckError as error:
+            if "timed out" not in str(error):
+                raise
+            timed_out = True
+            evidence[stage + "_timeout"] = True
+        try:
+            installed = Path(simctl("get_app_container", device, bundle, "app"))
+            break
+        except CheckError as error:
+            if attempt != 1 or not timed_out or "NSPOSIXErrorDomain, code=2" not in str(error):
+                raise
+            print("Installation timed out and app is absent, retrying once", flush=True)
     check(installed.is_absolute() and installed.is_dir(), "No installed app container")
     pck = installed / "KivrimKargo.pck"
     check(pck.is_file() and pck.read_bytes() == (app / pck.name).read_bytes(),
@@ -207,7 +217,7 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
     simctl("bootstatus", device, "-b", timeout=360)
     # First boot can finish before the installation service is ready.
     evidence["stage"] = "application service"
-    simctl("listapps", device, timeout=240)
+    simctl("listapps", device, timeout=480)
     install(device, app, bundle, "game_install", evidence)
     evidence["stage"] = "game_launch"
     launch(device, bundle)
@@ -260,7 +270,7 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
 def simulate(app, probe, bundle, out, report):
     inventory = json.loads(simctl("list", "--json"))
     existing = {d["udid"].lower() for group in inventory.get("devices", {}).values() for d in group}
-    for kind in DEVICES:
+    for kind in ("ipad", "iphone"):
         evidence = report["devices"][kind] = {"status": "NOT TESTED"}
         device = None
         try:
