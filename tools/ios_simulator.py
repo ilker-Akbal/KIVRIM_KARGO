@@ -103,7 +103,8 @@ def simctl(*args, timeout=90):
 
 def validate_marker(data, expected):
     check(data["label"] == expected and data["engine"] == "4.7.2" and data["app_version"] == IOS_VERSION
-          and data["renderer"] == "gl_compatibility", "Unexpected Godot runtime or renderer")
+          and data["arch"] == "arm64" and data["renderer"] == "gl_compatibility",
+          "Unexpected Godot runtime, architecture or renderer")
     check(data["checks"] > 0 and data["earned"] == 1, "Invalid test or reward count")
     if expected == "saved":
         check(data["level"] == data["moves"] == 1, "Invalid first win")
@@ -164,7 +165,7 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
     check(container.is_absolute() and container.is_dir(), "Missing simulator data container")
     _, saved = wait_marker(container, "saved")
     evidence.update(renderer=saved["renderer"], engine=saved["engine"], app_version=saved["app_version"],
-                    first_win="PASS undo, hint and save")
+                    arch=saved["arch"], restart="PASS", first_win="PASS undo, hint and save")
     simctl("terminate", device, bundle)
     check(launch(device, bundle) != first, "Expected a fresh process on relaunch")
     evidence["shots"] = {}
@@ -204,6 +205,7 @@ def simulate(app, probe, bundle, out, report):
         try:
             model, runtime = choose_device(inventory, kind)
             evidence.update(model=model["name"], runtime=runtime["version"])
+            print(kind, model["name"], "iOS", runtime["version"], flush=True)
             created = simctl("create", "KivrimQA-" + uuid.uuid4().hex[:10],
                              model["identifier"], runtime["identifier"])
             check(str(uuid.UUID(created)) == created.lower() and created.lower() not in existing,

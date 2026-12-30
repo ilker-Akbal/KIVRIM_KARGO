@@ -194,12 +194,12 @@ class Guards(unittest.TestCase):
 
     def test_marker_verifies_label_and_renderer(self):
         board = {"engine": "4.7.2", "renderer": "gl_compatibility", "label": "en-xl-054", "language": "en",
-                 "app_version": "1.0.0", "animations": False,
+                 "app_version": "1.0.0", "animations": False, "arch": "arm64",
                  "checks": 1, "earned": 1, "level": 54, "moves": 0, "text_size": 2, "contrast": True,
                  "safe_width": 720, "safe_height": 1280, "board_width": 600, "min_button": 90}
         validate_marker(board, "en-xl-054")
         for key, wrong in (("engine", "4.7.1"), ("renderer", "mobile"), ("language", "tr"),
-                           ("app_version", "0.7.0"), ("animations", True),
+                           ("app_version", "0.7.0"), ("animations", True), ("arch", "x86_64"),
                            ("level", 1), ("moves", 1), ("contrast", False), ("board_width", 900)):
             with self.assertRaises(CheckError):
                 validate_marker({**board, key: wrong}, "en-xl-054")

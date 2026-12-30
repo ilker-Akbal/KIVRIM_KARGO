@@ -31,7 +31,7 @@ class GalleryTests(unittest.TestCase):
         for kind in MODELS:
             evidence = self.report["devices"][kind] = dict(
                 status="PASS simulator automation", normal_app="launched", engine="4.7.2",
-                app_version="1.0.0", runtime="27.0",
+                app_version="1.0.0", runtime="27.0", arch="arm64", restart="PASS",
                 model="iPhone 18 Pro Max" if kind == "iphone" else "iPad Pro 13-inch (M5)",
                 renderer="gl_compatibility", checks=1, first_win="PASS undo, hint and save",
                 relaunch="PASS progress restored and 002 opened", shots=dict.fromkeys(LABELS, geometry))

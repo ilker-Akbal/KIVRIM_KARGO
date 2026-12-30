@@ -52,6 +52,7 @@ def check_reports(folder):
               and item["app_version"] == IOS_VERSION and re.fullmatch(DEVICES[kind][0], item["model"])
               and re.fullmatch(VERSION, item["runtime"]) and int(item["runtime"].split(".")[0]) >= MIN_MAJOR
               and item["first_win"] == "PASS undo, hint and save"
+              and item["arch"] == "arm64" and item["restart"] == "PASS"
               and item["relaunch"] == "PASS progress restored and 002 opened"
               and item["checks"] > 0 and "cleanup" not in item, f"{kind} senaryosu eksik")
         check(set(item["shots"]) == set(LABELS), f"{kind} çekim listesi farklı")

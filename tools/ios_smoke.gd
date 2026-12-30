@@ -61,6 +61,7 @@ func _marker(label: String, data := {}) -> void:
 		var version := Engine.get_version_info()
 		data.engine = "%d.%d.%d" % [version.major, version.minor, version.patch]
 		data.app_version = ProjectSettings.get_setting("application/config/version")
+		data.arch = Engine.get_architecture_name()
 		data.animations = ui.motion.enabled
 		data.renderer = RenderingServer.get_current_rendering_method()
 		data.level = ui.game.level.id
@@ -181,6 +182,14 @@ func _first_win(save: String) -> void:
 	await get_tree().create_timer(0.4).timeout
 	await _tap("undo")
 	if not _check(ui.game.moves == 0 and ui.game.cells == ui.game.level.start, "undo"):
+		return
+	await _tap(0)
+	await _tap("right")
+	if not _check(ui.game.moves == 1 and not ui.game.won, "turn before restart"):
+		return
+	await _tap("restart")
+	if not _check(ui.game.moves == 0 and ui.game.cells == ui.game.level.start
+			and ui.profile.earned == 0 and ui.selected == -1, "restart 001"):
 		return
 	await _tap("hint")
 	if not _check(ui.selected == 1 and ui.suggestion.get("move") == Vector2i(1, 1)
