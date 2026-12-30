@@ -4,7 +4,6 @@ import configparser
 import json
 import os
 from pathlib import Path
-import platform
 import plistlib
 import re
 import shutil
@@ -12,11 +11,13 @@ import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
 
-from ios_simulator import CheckError, check, run, screenshot_size, simulate, write_report
+from ios_simulator import IOS_VERSION, CheckError, check, run, screenshot_size, simulate, write_report
+from ios_toolchain import toolchain
 
 ROOT = Path(__file__).resolve().parent.parent
 PRESETS = ROOT / "export_presets.cfg"
-VERSION, BUILD = "0.7.0", "7"
+GAME_VERSION = "0.7.0"
+BUILD = "7"
 TEMPLATES = "4.7.2.stable"
 APP_NAME = "KivrimKargo"
 
@@ -33,7 +34,7 @@ def validate():
     settings = cfg[names[0] + ".options"]
     expected = {"application/export_project_only": "true",
                 "application/targeted_device_family": "2",
-                "application/short_version": f'"{VERSION}"', "application/version": f'"{BUILD}"',
+                "application/short_version": f'"{IOS_VERSION}"', "application/version": f'"{BUILD}"',
                 "application/app_store_team_id": '""', "application/bundle_identifier": '""',
                 "privacy/tracking_enabled": "false",
                 "privacy/camera_usage_description": '""', "privacy/microphone_usage_description": '""',
@@ -44,12 +45,12 @@ def validate():
         path = ROOT / settings[key].strip('"').removeprefix("res://")
         check(screenshot_size(path) == (1024, 1024), "Check opaque iOS icon")
     project = (ROOT / "project.godot").read_text(encoding="utf-8")
-    for setting in ('window/handheld/orientation=1', f'config/version="{VERSION}"',
+    for setting in ('window/handheld/orientation=1', f'config/version="{GAME_VERSION}"',
                     'renderer/rendering_method="gl_compatibility"',
                     'renderer/rendering_method.mobile="gl_compatibility"',
                     'run/main_scene="res://scenes/main.tscn"'):
         check(setting in project, "Missing " + setting)
-    print(f"PASS local inputs: iPhone + iPad, portrait, Compatibility, {VERSION} ({BUILD}), opaque icon")
+    print(f"PASS local inputs: iPhone + iPad, portrait, Compatibility, iOS {IOS_VERSION} ({BUILD}), opaque icon")
 
 
 def bind_scheme(pbx, scheme, name):
@@ -113,26 +114,16 @@ def identities():
     return team, bundle
 
 
-def toolchain():
-    check(platform.system() == "Darwin" and shutil.which("xcodebuild") and shutil.which("xcrun"),
-          "BLOCKED: macOS and Xcode required")
-    result = {}
-    for tool, cmd in (("Xcode", ["xcodebuild", "-version"]),
-                      ("iphoneos", ["xcrun", "--sdk", "iphoneos", "--show-sdk-version"]),
-                      ("iphonesimulator", ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"])):
-        version = re.search(r"\d+(?:\.\d+)*", run(tool, *cmd))
-        check(version and int(version[0].split(".")[0]) >= 26, f"BLOCKED: {tool} 26+ required")
-        result[tool] = version[0]
-    print("PASS toolchain", result)
-    return result
-
-
 def stage(source, team, bundle, probe):
     # A temporary build input, never edit the checkout or copy its .git, .godot,
     # Android directory, export credentials or player fixtures.
     for directory in ("assets", "data", "scenes", "scripts"):
         shutil.copytree(ROOT / directory, source / directory)
     project = (ROOT / "project.godot").read_text(encoding="utf-8")
+    # The settings and privacy screens read application/config/version at runtime.
+    key = f'config/version="{GAME_VERSION}"'
+    check(project.splitlines().count(key) == 1, "Unexpected base project version")
+    project = project.replace(key, f'config/version="{IOS_VERSION}"')
     if probe:
         shutil.copyfile(ROOT / "tools/ios_smoke.gd", source / "ios_smoke.gd")
         (source / "ios_smoke.tscn").write_text(
@@ -200,7 +191,7 @@ def exported_project(out, evidence):
     return project
 
 
-def simulator_settings(rows, team, bundle):
+def simulator_settings(rows, team, bundle, tools):
     matched = [row["buildSettings"] for row in rows if row.get("target") == APP_NAME]
     check(len(matched) == 1, "Expected one resolved Xcode app target")
     settings = matched[0]
@@ -208,11 +199,57 @@ def simulator_settings(rows, team, bundle):
           "Xcode identity differs from the supplied Apple identifiers")
     check(settings.get("PLATFORM_NAME") == "iphonesimulator" and settings.get("CONFIGURATION") == "Debug"
           and settings.get("CODE_SIGNING_ALLOWED") == "NO" and settings.get("CODE_SIGNING_REQUIRED") == "NO"
-          and settings.get("WRAPPER_EXTENSION") == "app" and "arm64" in settings.get("ARCHS", "").split(),
+          and settings.get("WRAPPER_EXTENSION") == "app" and settings.get("ARCHS") == "arm64",
           "Expected an unsigned Debug arm64 simulator target")
+    sdk = tools["iphonesimulator"]
+    check(int(sdk.split(".")[0]) >= 27 and settings.get("SDK_NAME") == "iphonesimulator" + sdk,
+          "Resolved SDK must match the selected 27+ simulator SDK")
+    check(settings.get("MARKETING_VERSION") == IOS_VERSION and settings.get("CURRENT_PROJECT_VERSION") == BUILD,
+          "Unexpected Xcode marketing version or build number")
+    minimum = settings.get("IPHONEOS_DEPLOYMENT_TARGET", "")
+    check(re.fullmatch(r"\d+(?:\.\d+){0,2}", minimum) and 13 <= int(minimum.split(".")[0]) < 27,
+          "Unexpected iOS deployment target")
+    # Never serialize the full settings, which include credentials and local paths.
+    return {key: settings[key] for key in (
+        "PLATFORM_NAME", "CONFIGURATION", "ARCHS", "CODE_SIGNING_ALLOWED", "CODE_SIGNING_REQUIRED",
+        "MARKETING_VERSION", "CURRENT_PROJECT_VERSION", "SDK_NAME", "IPHONEOS_DEPLOYMENT_TARGET")}
 
 
-def build(out, godot, team, bundle, evidence, probe=False):
+def product_sdk(props, settings, tools, load_commands):
+    """Match the SDK in the built app and its Mach-O to the selected installation."""
+    check(props.get("DTSDKName") == settings["SDK_NAME"] and props.get("DTXcodeBuild") == tools["Xcode_build"],
+          "Built app SDK or Xcode build differs from selection")
+    check(props.get("MinimumOSVersion") == settings["IPHONEOS_DEPLOYMENT_TARGET"],
+          "Deployment target differs from built app")
+    platform = re.search(r"(?m)^\s*platform\s+(\w+)$", load_commands)
+    sdk = re.search(r"(?m)^\s*sdk\s+([0-9.]+)$", load_commands)
+    check(platform and platform[1] == "IOSSIMULATOR" and sdk and sdk[1] == tools["iphonesimulator"],
+          "Mach-O must use selected simulator SDK")
+    return {"DTSDKName": props["DTSDKName"], "DTXcodeBuild": props["DTXcodeBuild"],
+            "MinimumOSVersion": props["MinimumOSVersion"], "mach_o_sdk": sdk[1]}
+
+
+def components(app, props, executable):
+    permissions = sorted(k for k, v in props.items() if k.endswith("UsageDescription") and v)
+    ats = props.get("NSAppTransportSecurity", {})
+    check(not permissions and not ats.get("NSAllowsArbitraryLoads") and not ats.get("NSExceptionDomains"),
+          "Review app permissions or network exceptions")
+    dependencies = run("Linked libraries", "xcrun", "otool", "-L", executable)
+    linked = [line.strip().split(" (compatibility version")[0] for line in dependencies.splitlines()[1:]
+              if line.strip()]
+    check(linked, "Missing linked library inventory")
+    system = [Path(lib).name for lib in linked if lib.startswith(("/System/Library/", "/usr/lib/"))]
+    check(all(re.fullmatch(r"[\w.+-]+", name) for name in system), "Unexpected system library name")
+    embedded = list(app.rglob("*.framework"))
+    manifests = list(app.rglob("PrivacyInfo.xcprivacy"))
+    for manifest in manifests:
+        privacy_summary(manifest.parent)
+    return {"system_libraries": sorted(system), "other_links": len(linked) - len(system),
+            "embedded_frameworks": len(embedded), "privacy_manifests": len(manifests),
+            "usage_descriptions": permissions, "static_review_only": True}
+
+
+def build(out, godot, team, bundle, evidence, tools, probe=False):
     out.mkdir()
     with tempfile.TemporaryDirectory(dir=out, prefix="input-") as temp:
         source = Path(temp)
@@ -229,7 +266,7 @@ def build(out, godot, team, bundle, evidence, probe=False):
              "-derivedDataPath", out / "DerivedData", "ARCHS=arm64",
              "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO"]
     settings = json.loads(run("Xcode settings", *xcode, "-showBuildSettings", "-json"))
-    simulator_settings(settings, team, bundle)
+    evidence["settings"] = simulator_settings(settings, team, bundle, tools)
     evidence["resolved_target"] = "PASS"
     run("Xcode simulator build", *xcode, "-quiet", "build", timeout=900)
     apps = list(out.glob("DerivedData/Build/Products/Debug-iphonesimulator/*.app"))
@@ -237,18 +274,23 @@ def build(out, godot, team, bundle, evidence, probe=False):
     app = apps[0]
     with (app / "Info.plist").open("rb") as stream:
         props = plistlib.load(stream)
-    check(props.get("CFBundleIdentifier") == bundle and props.get("CFBundleShortVersionString") == VERSION
+    check(props.get("CFBundleIdentifier") == bundle and props.get("CFBundleShortVersionString") == IOS_VERSION
           and props.get("CFBundleVersion") == BUILD and set(props.get("UIDeviceFamily", [])) == {1, 2}
           and props.get("DTPlatformName") == "iphonesimulator", "Simulator app metadata mismatch")
-    check(int(props.get("MinimumOSVersion", "0").split(".")[0]) >= 13, "Minimum iOS target below 13")
-    check("UIInterfaceOrientationPortrait" in props.get("UISupportedInterfaceOrientations", []),
+    orientations = props.get("UISupportedInterfaceOrientations", [])
+    check(all("UIInterfaceOrientationPortrait" in values for values in
+              (orientations, props.get("UISupportedInterfaceOrientations~ipad", orientations))),
           "Portrait unavailable in simulator app")
     executable = app / props["CFBundleExecutable"]
     check(executable.is_file() and executable.parent == app, "Missing executable")
     check("arm64" in run("Simulator architecture", "xcrun", "lipo", "-archs", executable).split(),
           "Simulator app lacks arm64 code")
-    check((app / f"{APP_NAME}.pck").read_bytes() == (out / f"{APP_NAME}.pck").read_bytes(),
-          "Simulator app and exported PCK differ")
+    evidence["product"] = product_sdk(props, evidence["settings"], tools,
+                                      run("Mach-O SDK", "xcrun", "vtool", "-show-build", executable))
+    pck = (app / f"{APP_NAME}.pck").read_bytes()
+    check(pck and pck == (out / f"{APP_NAME}.pck").read_bytes(), "Simulator app and exported PCK differ")
+    check((b"ios_smoke.tscn" in pck) == probe, "Test driver in wrong package")
+    evidence["components"] = components(app, props, executable)
     evidence["app"] = "PASS unsigned simulator"
     return app
 
@@ -271,12 +313,12 @@ def execute(args, out, report):
     template = Path.home() / "Library/Application Support/Godot/export_templates" / TEMPLATES / "ios.zip"
     report["template_unresolved_refs"] = validate_template(template)
     report["game"] = {}
-    app = build(out / "game", godot, team, bundle, report["game"])
+    app = build(out / "game", godot, team, bundle, report["game"], report["tools"])
     report["build"] = "PASS unsigned simulator"
     report["privacy"] = privacy_summary(app)
     if args.simulate:
         report["probe"] = {}
-        probe = build(out / "probe", godot, team, bundle, report["probe"], True)
+        probe = build(out / "probe", godot, team, bundle, report["probe"], report["tools"], True)
         simulate(app, probe, bundle, out / "evidence", report)
     report["status"] = "PASS simulator checks" if args.simulate else "PASS build only"
 
@@ -290,7 +332,8 @@ def main():
     args = parser.parse_args()
     if args.simulate and not args.build:
         parser.error("--simulate requires --build")
-    report = {"status": "NOT TESTED", "version": VERSION, "build_number": BUILD, "candidate": "rc2",
+    report = {"status": "NOT TESTED", "version": IOS_VERSION, "build_number": BUILD,
+              "base_version": GAME_VERSION,
               "build": "NOT TESTED", "signing": "NOT TESTED",
               "devices": {name: {"status": "NOT TESTED"} for name in ("iphone", "ipad")}}
     out = None
@@ -301,6 +344,10 @@ def main():
         out = Path(tempfile.mkdtemp(dir=work, prefix="sim-"))
         print("Evidence:", out.relative_to(ROOT) / "evidence")
     try:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            sha = os.environ.get("GITHUB_SHA", "")
+            check(re.fullmatch("[a-f0-9]{40}", sha), "Missing CI source SHA")
+            report["source_sha"] = sha
         execute(args, out, report)
     except CheckError as error:
         report["status"] = str(error)

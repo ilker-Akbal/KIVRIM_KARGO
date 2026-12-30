@@ -12,10 +12,11 @@ import time
 import uuid
 import zlib
 
+IOS_VERSION = "1.0.0"
 LEVELS = (1, 6, 37, 54, 108, 153, 162)
 LABELS = [f"{lang}-{level:03d}" for lang in ("tr", "en") for level in LEVELS]
 LABELS += [f"{lang}-xl-{level}" for lang in ("tr", "en") for level in ("054", "153")]
-DEVICES = {"iphone": (r"iPhone (?:16|17) Pro Max", (1320, 2868)),
+DEVICES = {"iphone": (r"iPhone (?:16|17|18) Pro Max", (1320, 2868)),
            "ipad": (r"iPad Pro \(?13-inch\)? \(M[45]\)", (2064, 2752))}
 
 
@@ -87,13 +88,13 @@ def choose_device(inventory, kind):
     regex, _ = DEVICES[kind]
     devices = [d for d in inventory["devicetypes"] if re.fullmatch(regex, d["name"])]
     runtimes = [r for r in inventory["runtimes"] if r.get("isAvailable")
-                and r["name"].startswith("iOS ") and int(r["version"].split(".")[0]) >= 26]
+                and r["name"].startswith("iOS ") and int(r["version"].split(".")[0]) >= 27]
     for runtime in sorted(runtimes, key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True):
         compatible = {d["identifier"] for d in runtime.get("supportedDeviceTypes", [])}
         for device in sorted(devices, key=lambda d: d["name"], reverse=True):
             if not compatible or device["identifier"] in compatible:
                 return device, runtime
-    raise CheckError(f"BLOCKED: required {kind} type or iOS 26+ simulator runtime absent")
+    raise CheckError(f"BLOCKED: required {kind} type or iOS 27+ simulator runtime absent")
 
 
 def simctl(*args, timeout=90):
@@ -101,7 +102,7 @@ def simctl(*args, timeout=90):
 
 
 def validate_marker(data, expected):
-    check(data["label"] == expected and data["engine"] == "4.7.2"
+    check(data["label"] == expected and data["engine"] == "4.7.2" and data["app_version"] == IOS_VERSION
           and data["renderer"] == "gl_compatibility", "Unexpected Godot runtime or renderer")
     check(data["checks"] > 0 and data["earned"] == 1, "Invalid test or reward count")
     if expected == "saved":
@@ -110,7 +111,8 @@ def validate_marker(data, expected):
         large = "-xl-" in expected
         check(data["language"] == expected[:2] and data["level"] == int(expected[-3:])
               and data["moves"] == 0 and data["text_size"] == (2 if large else 0)
-              and data["contrast"] is large, "Unexpected board or language for " + expected)
+              and data["contrast"] is large and data["animations"] is not large,
+              "Unexpected board, language or accessibility settings for " + expected)
         for key in ("safe_width", "safe_height", "board_width", "min_button"):
             check(math.isfinite(data[key]) and data[key] > 0, "Invalid geometry for " + expected)
         check(data["board_width"] <= data["safe_width"] + 1, "Board exceeds safe area")
@@ -131,8 +133,10 @@ def wait_marker(container, expected):
 
 
 def native_shot(device, path, expected):
-    simctl("io", device, "screenshot", "--type=png", "--mask=ignored", path)
+    # Preserve the simulator's display cutouts for comparison with the unmasked viewport.
+    simctl("io", device, "screenshot", "--type=png", "--mask=black", path)
     check(screenshot_size(path, native=True) == expected, "Unexpected simulator screen size")
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def launch(device, bundle):
@@ -150,7 +154,7 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
     simctl("install", device, app)
     launch(device, bundle)
     time.sleep(5)
-    native_shot(device, native / "normal-app.png", expected)
+    native_seen = {native_shot(device, native / "normal-app.png", expected)}
     simctl("terminate", device, bundle)
     simctl("uninstall", device, bundle)
     evidence["normal_app"] = "launched"
@@ -159,7 +163,8 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
     container = Path(simctl("get_app_container", device, bundle, "data"))
     check(container.is_absolute() and container.is_dir(), "Missing simulator data container")
     _, saved = wait_marker(container, "saved")
-    evidence.update(renderer=saved["renderer"], engine=saved["engine"], first_win="PASS undo, hint and save")
+    evidence.update(renderer=saved["renderer"], engine=saved["engine"], app_version=saved["app_version"],
+                    first_win="PASS undo, hint and save")
     simctl("terminate", device, bundle)
     check(launch(device, bundle) != first, "Expected a fresh process on relaunch")
     evidence["shots"] = {}
@@ -168,7 +173,9 @@ def exercise(device, app, probe, bundle, folder, kind, evidence):
         work, data = wait_marker(container, label)
         # The app holds the exact pose until the host takes an independent
         # native screenshot. Store candidates come from the live RGB viewport.
-        native_shot(device, native / (label + ".png"), expected)
+        native_digest = native_shot(device, native / (label + ".png"), expected)
+        check(native_digest not in native_seen, "Repeated simulator image for " + label)
+        native_seen.add(native_digest)
         image = work / (label + ".png")
         check(screenshot_size(image) == expected, "Viewport size mismatch")
         digest = hashlib.sha256(image.read_bytes()).hexdigest()
