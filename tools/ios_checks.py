@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import unittest
 import uuid
+import zipfile
 from unittest.mock import Mock, patch
 
 import yaml
@@ -15,9 +16,41 @@ from ios_project import (ROOT, BUILD, GAME_VERSION, IOS_VERSION, bind_scheme, co
                          godot_version, identities, privacy_summary, product_sdk, simulator_settings, stage, validate)
 from ios_simulator import CheckError, choose_device, run, screenshot_size, simulate, validate_marker
 from ios_toolchain_tests import ToolchainTests
+from ios_arm64 import combine
 
 
 class Guards(unittest.TestCase):
+    def test_arm64_assembly_is_limited_to_simulator_debug(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            (root / "bin").mkdir()
+            archive, result = root / "input.zip", root / "output.zip"
+            with zipfile.ZipFile(archive, "x") as z:
+                for lib in ("libgodot", "libgodot_camera"):
+                    (root / "bin" / f"{lib}.ios.template_debug.arm64.simulator.a").write_bytes(b"arm")
+                    z.writestr(f"{lib}.ios.debug.xcframework/ios-arm64_x86_64-simulator/{lib}.a", b"intel")
+                z.writestr("unchanged", b"original")
+
+            def command(label, *cmd):
+                if "-create" in cmd:
+                    cmd[-1].write_bytes(cmd[3].read_bytes() + cmd[4].read_bytes())
+                    return ""
+                return {b"arm": "arm64", b"intel": "x86_64", b"intelarm": "arm64 x86_64"}[cmd[-1].read_bytes()]
+
+            with patch("ios_arm64.run", side_effect=command), patch("builtins.print"):
+                combine(root, archive, result)
+                with self.assertRaises(FileExistsError):
+                    combine(root, archive, result)
+            with zipfile.ZipFile(result) as z:
+                self.assertEqual([z.read(f) for f in z.namelist()], [b"intelarm", b"intelarm", b"original"])
+
+    def test_link_failure_redaction(self):
+        fake = Mock(returncode=65, stdout="", stderr="Undefined symbols for architecture arm64: private")
+        with patch("ios_simulator.subprocess.run", return_value=fake), self.assertRaises(CheckError) as failure:
+            run("Xcode simulator build", "not-executed")
+        self.assertIn("architecture arm64", str(failure.exception))
+        self.assertNotIn("private", str(failure.exception))
+
     def test_generated_privacy_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -93,8 +126,10 @@ class Guards(unittest.TestCase):
         steps = "\n".join(s.get("run", "") for s in job["steps"])
         self.assertEqual(len(re.findall("[a-f0-9]{64}  (?:engine.zip|export.tpz)", steps)), 2)
         self.assertIn("--build --simulate", steps)
-        self.assertEqual(steps.count("shasum -a 256 -c -"), 2)
-        self.assertLess(steps.rindex("shasum"), steps.index("ditto"))
+        self.assertEqual(steps.count("shasum -a 256 -c -"), 4)
+        self.assertLess(steps.rindex("shasum"), steps.index("tar -xf"))
+        self.assertIn("ios_arm64.py", steps)
+        self.assertLess(steps.index("export.tpz' | shasum"), steps.index("ditto"))
 
     def test_godot_version(self):
         official = "4.7.2.stable.official.ed1daf0bf"

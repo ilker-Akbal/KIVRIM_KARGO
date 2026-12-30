@@ -35,6 +35,18 @@ def run(label, *cmd, timeout=90):
         result = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
         raise CheckError(f"{label} unavailable or timed out") from None
+    if result.returncode and label == "Xcode simulator build":
+        # Only known diagnostic phrases, never echo a path, environment setting or arbitrary error text.
+        output = result.stderr + "\n" + result.stdout
+        known = ("Undefined symbols for architecture arm64", "Undefined symbol: _main",
+                 "building for iOS Simulator, but linking in object file built for iOS",
+                 "found architecture 'x86_64', required architecture 'arm64'", "library not found",
+                 "framework not found", "Command SwiftCompile failed", "Command CompileAssetCatalog",
+                 "No space left on device", "Multiple commands produce", "missing required module",
+                 "unable to open dependencies file", "Could not build module", "linker command failed")
+        matches = [text for text in known if text.lower() in output.lower()]
+        if matches:
+            raise CheckError(f"{label} failed ({result.returncode}) · " + " · ".join(matches))
     check(result.returncode == 0, f"{label} failed ({result.returncode})")
     if label.startswith(("Godot", "Xcode")):
         # The editor can exit successfully even after reporting export errors.

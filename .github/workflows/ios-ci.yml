@@ -30,10 +30,23 @@ jobs:
           echo 'c58a24e31d720be9d62f60cb5627c4e695fb72f21b0cfe1bc9ccaa9a3b3ba63e  engine.zip' | shasum -a 256 -c -
           echo 'f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  export.tpz' | shasum -a 256 -c -
           ditto -x -k engine.zip "$RUNNER_TEMP/Godot472"
-          templates="$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
-          mkdir -p "$templates"
-          unzip -j -q -o export.tpz templates/ios.zip -d "$templates"
+          unzip -j -q export.tpz templates/ios.zip
+          rm export.tpz engine.zip
           echo "GODOT=$RUNNER_TEMP/Godot472/Godot.app/Contents/MacOS/Godot" >> "$GITHUB_ENV"
+      - name: Godot 4.7.2 ARM64 simülatör kitaplığı
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o source.tar.xz https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/godot-4.7.2-stable.tar.xz
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 -o scons-4.11.1-py3-none-any.whl https://files.pythonhosted.org/packages/8e/43/d6285848e893c19682c06e92679dc1a07d37ff7ea148747b1df681ec496c/scons-4.11.1-py3-none-any.whl
+          echo 'a18ce0ccec3ecc40b0dd6c4f5132ca934e9fb7c2979717940ff32aee1eb35481  source.tar.xz' | shasum -a 256 -c -
+          echo '454cef364348053422696e3d2ecb4fa593c96a624f955842eaaea64f95c8d11d  scons-4.11.1-py3-none-any.whl' | shasum -a 256 -c -
+          mkdir godot-src
+          tar -xf source.tar.xz --strip-components=1 -C godot-src
+          python3 -m venv godot-tools
+          godot-tools/bin/python -m pip install --no-index --no-deps scons-4.11.1-py3-none-any.whl
+          godot-tools/bin/python -B "$GITHUB_WORKSPACE/tools/ios_arm64.py" godot-src ios.zip "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable/ios.zip"
       - name: Xcode derlemesi, iPhone ve iPad
         env:
           KK_APPLE_TEAM_ID: ${{ secrets.KK_APPLE_TEAM_ID }}
